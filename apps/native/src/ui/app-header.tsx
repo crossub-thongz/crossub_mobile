@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -9,6 +10,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,7 +26,7 @@ import {
   personInitials,
 } from '@/src/lib/datetime';
 import { openSingleton } from '@/src/lib/singleton-route';
-import { colors } from '@/src/theme';
+import { colors, shell } from '@/src/theme';
 import { BackLabelButton } from '@/src/ui/back-label';
 import { MORE_NAV_SECTIONS, moreNavForLevel } from '@/src/ui/more-nav';
 
@@ -32,10 +34,18 @@ export function AppHeader({
   variant = 'default',
   title,
   backHref,
+  tone = 'dark',
+  actions = 'full',
+  mark,
 }: {
   variant?: 'default' | 'home' | 'workspace';
   title?: string;
   backHref?: string;
+  tone?: 'dark' | 'light';
+  /** `bar` matches the demo app bar: messages and notifications only. */
+  actions?: 'full' | 'bar';
+  /** Symbol only. Replaces the title when set. */
+  mark?: ImageSourcePropType;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -60,30 +70,49 @@ export function AppHeader({
   const showReceiving = Boolean(user) && !isMessageThread && !selfManaged;
   const showMessages = Boolean(user) && !isMessageThread;
   const menuMaxHeight = Math.round(windowHeight * 0.78);
+  const light = tone === 'light';
+  const iconColor = light ? '#62716b' : colors.muted;
+  const barIcon = actions === 'bar' ? 17 : 20;
+  const accent = light ? shell.greenDark : colors.primary;
 
   const go = (href: string) => {
     setMoreOpen(false);
     openSingleton(router, pathname, href);
   };
 
-  const actions = (
-    <View style={[styles.actions, variant === 'home' && styles.homeActions]}>
-      {showReceiving ? (
+  const actionRow = (
+    <View style={[styles.actions, actions === 'bar' && styles.actionsBar, variant === 'home' && styles.homeActions]}>
+      {actions === 'full' && showReceiving ? (
         <Pressable
           onPress={toggleReceivingJobs}
           accessibilityLabel={receivingJobs ? 'Receiving jobs' : 'On break'}
-          style={[styles.receiving, receivingJobs ? styles.receivingOn : styles.receivingOff]}
+          style={[
+            styles.receiving,
+            receivingJobs
+              ? light
+                ? styles.receivingOnLight
+                : styles.receivingOn
+              : light
+                ? styles.receivingOffLight
+                : styles.receivingOff,
+          ]}
         >
           <Ionicons
             name={receivingJobs ? 'radio-outline' : 'cafe-outline'}
             size={14}
-            color={receivingJobs ? '#6ee7b7' : '#fca5a5'}
+            color={receivingJobs ? (light ? shell.greenDark : '#6ee7b7') : light ? shell.red : '#fca5a5'}
           />
           <Text
             numberOfLines={1}
             style={[
               styles.receivingText,
-              receivingJobs ? styles.receivingTextOn : styles.receivingTextOff,
+              receivingJobs
+                ? light
+                  ? styles.receivingTextOnLight
+                  : styles.receivingTextOn
+                : light
+                  ? styles.receivingTextOffLight
+                  : styles.receivingTextOff,
             ]}
           >
             {receivingJobs ? 'Receiving' : 'Break'}
@@ -94,56 +123,64 @@ export function AppHeader({
       {showMessages ? (
         <Pressable
           onPress={() => go('/messages')}
-          style={styles.iconBtn}
+          style={[styles.iconBtn, actions === 'bar' && styles.iconBtnBar]}
           accessibilityLabel={
             unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : 'Messages'
           }
         >
-          <Ionicons name="chatbox-outline" size={20} color={colors.muted} />
+          <Ionicons name="chatbox-outline" size={barIcon} color={iconColor} />
           {unreadMessages > 0 ? (
-            <View style={styles.messageBadge}>
-              <Text style={styles.messageBadgeText}>
-                {unreadMessages > 9 ? '9+' : unreadMessages}
-              </Text>
-            </View>
+            actions === 'bar' ? (
+              <View style={styles.barDot} />
+            ) : (
+              <View style={styles.messageBadge}>
+                <Text style={styles.messageBadgeText}>
+                  {unreadMessages > 9 ? '9+' : unreadMessages}
+                </Text>
+              </View>
+            )
           ) : null}
         </Pressable>
       ) : null}
 
       <Pressable
         onPress={() => go('/notifications')}
-        style={styles.iconBtn}
+        style={[styles.iconBtn, actions === 'bar' && styles.iconBtnBar]}
         accessibilityLabel={
           unreadNotifications > 0
             ? `Notifications, ${unreadNotifications} unread`
             : 'Notifications'
         }
       >
-        <Ionicons name="notifications-outline" size={20} color={colors.muted} />
-        {unreadNotifications > 0 ? <View style={styles.notifDot} /> : null}
+        <Ionicons name="notifications-outline" size={barIcon} color={iconColor} />
+        {unreadNotifications > 0 ? (
+          <View style={actions === 'bar' ? styles.barDot : styles.notifDot} />
+        ) : null}
       </Pressable>
 
-      <Pressable
-        onPress={() => setMoreOpen((open) => !open)}
-        style={styles.iconBtn}
-        accessibilityLabel="Menu"
-      >
-        <Ionicons name="menu" size={20} color={colors.muted} />
-      </Pressable>
+      {actions === 'full' ? (
+        <Pressable
+          onPress={() => setMoreOpen((open) => !open)}
+          style={styles.iconBtn}
+          accessibilityLabel="Menu"
+        >
+          <Ionicons name="menu" size={20} color={iconColor} />
+        </Pressable>
+      ) : null}
     </View>
   );
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
+    <SafeAreaView edges={['top']} style={[styles.safe, light && styles.safeLight]}>
       {variant === 'home' ? (
         <View style={styles.homeRow}>
           <Pressable onPress={() => go('/more')} style={styles.homeIdentity}>
             <View style={styles.avatarWrap}>
-              <View style={styles.avatarRing}>
-                <Text style={styles.avatarText}>{initials}</Text>
+              <View style={[styles.avatarRing, light && styles.avatarRingLight]}>
+                <Text style={[styles.avatarText, light && styles.avatarTextLight]}>{initials}</Text>
               </View>
-              <View style={styles.levelChip}>
-                <Text style={styles.levelText} numberOfLines={1}>
+              <View style={[styles.levelChip, light && styles.levelChipLight]}>
+                <Text style={[styles.levelText, light && styles.levelTextLight]} numberOfLines={1}>
                   {headerBadge(
                     user?.role,
                     accessLevel,
@@ -153,34 +190,47 @@ export function AppHeader({
               </View>
             </View>
             <View style={styles.homeCopy}>
-              <Text style={styles.hello} numberOfLines={1}>
+              <Text style={[styles.hello, light && styles.helloLight]} numberOfLines={1}>
                 {greetingForNow()}
               </Text>
               {name ? (
-                <Text style={styles.homeName} numberOfLines={1}>
+                <Text style={[styles.homeName, light && styles.homeNameLight]} numberOfLines={1}>
                   {name}
                 </Text>
               ) : null}
-              <Text style={styles.date} numberOfLines={1}>
+              <Text style={[styles.date, light && styles.dateLight]} numberOfLines={1}>
                 {formatLongDate()}
               </Text>
             </View>
           </Pressable>
-          {actions}
+          {actionRow}
         </View>
       ) : variant === 'workspace' ? (
-        <View style={styles.workspaceRow}>
-          {backHref ? (
+        <View style={[styles.workspaceRow, light && styles.workspaceRowLight]}>
+          {mark ? (
+            <Image source={mark} style={styles.mark} resizeMode="contain" accessibilityLabel="CROSSUB" />
+          ) : backHref ? (
             <BackLabelButton onPress={() => router.push(backHref as never)} />
           ) : (
-            <View style={styles.brandIconLg}>
-              <Ionicons name="clipboard" size={16} color={colors.primary} />
+            <View style={[styles.brandIconLg, light && styles.brandIconLight, light && styles.brandIconBar]}>
+              <Ionicons name={light ? 'home' : 'clipboard'} size={16} color={accent} />
             </View>
           )}
-          <Text style={styles.workspaceTitle} numberOfLines={1}>
+          {mark ? (
+            <View style={{ flex: 1 }} />
+          ) : (
+          <Text
+            style={[
+              styles.workspaceTitle,
+              light && styles.workspaceTitleLight,
+              light && styles.workspaceTitleBar,
+            ]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
-          {actions}
+          )}
+          {actionRow}
         </View>
       ) : (
         <>
@@ -189,21 +239,21 @@ export function AppHeader({
               <BackLabelButton onPress={() => router.push(backHref as never)} />
             ) : (
               <Pressable onPress={() => go('/')} style={styles.brand}>
-                <View style={styles.brandIcon}>
-                  <Ionicons name="clipboard" size={16} color={colors.primary} />
+                <View style={[styles.brandIcon, light && styles.brandIconLight]}>
+                  <Ionicons name="clipboard" size={16} color={accent} />
                 </View>
-                <Text style={styles.brandText}>CROSSUB Inspector</Text>
+                <Text style={[styles.brandText, light && styles.brandTextLight]}>CROSSUB Inspector</Text>
               </Pressable>
             )}
-            {actions}
+            {actionRow}
           </View>
           {title ? (
-            <View style={styles.subtitleRow}>
-              <Text style={styles.subtitle} numberOfLines={1}>
+            <View style={[styles.subtitleRow, light && styles.subtitleRowLight]}>
+              <Text style={[styles.subtitle, light && styles.subtitleLight]} numberOfLines={1}>
                 {title}
               </Text>
               {user ? (
-                <Text style={styles.userLine} numberOfLines={1}>
+                <Text style={[styles.userLine, light && styles.userLineLight]} numberOfLines={1}>
                   {name}
                 </Text>
               ) : null}
@@ -350,7 +400,11 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 12,
   },
+  workspaceRowLight: { height: 57, paddingHorizontal: 18, gap: 9 },
   workspaceTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
+  workspaceTitleBar: { fontSize: 13, fontWeight: '700' },
+  brandIconBar: { width: 31, height: 31, borderRadius: 10 },
+  mark: { width: 32, height: 32 },
   defaultRow: {
     height: 56,
     flexDirection: 'row',
@@ -386,6 +440,7 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
   userLine: { color: colors.muted, fontSize: 12, marginTop: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
+  actionsBar: { gap: 13 },
   homeActions: { alignSelf: 'flex-start', marginTop: 6 },
   receiving: {
     height: 32,
@@ -408,6 +463,24 @@ const styles = StyleSheet.create({
   receivingText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
   receivingTextOn: { color: '#6ee7b7' },
   receivingTextOff: { color: '#fca5a5' },
+  receivingOnLight: { borderColor: '#bee6d5', backgroundColor: shell.greenSoft },
+  receivingOffLight: { borderColor: '#f0d0d2', backgroundColor: shell.redSoft },
+  receivingTextOnLight: { color: shell.greenDark },
+  receivingTextOffLight: { color: shell.red },
+  safeLight: { backgroundColor: shell.white, borderBottomColor: shell.line },
+  avatarRingLight: { backgroundColor: shell.greenSoft, borderColor: '#bee6d5' },
+  avatarTextLight: { color: shell.greenDark },
+  levelChipLight: { backgroundColor: shell.white, borderColor: shell.green },
+  levelTextLight: { color: shell.greenDark },
+  helloLight: { color: shell.muted },
+  homeNameLight: { color: shell.ink },
+  dateLight: { color: shell.muted },
+  workspaceTitleLight: { color: shell.ink },
+  brandIconLight: { backgroundColor: shell.greenSoft },
+  brandTextLight: { color: shell.ink },
+  subtitleRowLight: { borderTopColor: shell.line },
+  subtitleLight: { color: shell.ink },
+  userLineLight: { color: shell.muted },
   iconBtn: {
     width: 36,
     height: 36,
@@ -415,6 +488,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 8,
   },
+  iconBtnBar: { width: 25, height: 25, padding: 4 },
   messageBadge: {
     position: 'absolute',
     top: 4,
@@ -436,6 +510,15 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: colors.destructive,
+  },
+  barDot: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#e45c62',
   },
   modalRoot: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   menu: {

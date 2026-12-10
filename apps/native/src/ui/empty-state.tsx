@@ -1,26 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/src/theme';
+import { colors, shell } from '@/src/theme';
 
 export function EmptyState({
   icon,
   title,
   description,
+  tone = 'dark',
 }: {
   icon?: keyof typeof Ionicons.glyphMap;
   title: string;
   description: string;
+  tone?: 'dark' | 'light';
 }) {
+  const light = tone === 'light';
   return (
-    <View style={styles.box}>
+    <View style={[styles.box, light && styles.boxLight]}>
       {icon ? (
-        <View style={styles.iconWrap}>
-          <Ionicons name={icon} size={24} color={colors.muted} />
+        <View style={[styles.iconWrap, light && styles.iconWrapLight]}>
+          <Ionicons name={icon} size={24} color={light ? shell.greenDark : colors.muted} />
         </View>
       ) : null}
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
+      <Text style={[styles.title, light && styles.titleLight]}>{title}</Text>
+      <Text style={[styles.description, light && styles.descriptionLight]}>{description}</Text>
     </View>
   );
 }
@@ -54,4 +57,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 280,
   },
+  boxLight: {
+    borderColor: shell.line,
+    backgroundColor: shell.white,
+  },
+  iconWrapLight: { backgroundColor: shell.greenSoft },
+  titleLight: { color: shell.ink },
+  descriptionLight: { color: shell.muted },
 });

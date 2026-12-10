@@ -17,7 +17,7 @@ import { formatDate } from '@/src/lib/datetime';
 import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
 import { tribunalDetailPath } from '@/src/lib/routes';
 import { toTribunalHearing, type TribunalHearing } from '@/src/lib/tribunal';
-import { colors } from '@/src/theme';
+import { shell } from '@/src/theme';
 import { AppHeader } from '@/src/ui/app-header';
 import { EmptyState } from '@/src/ui/empty-state';
 
@@ -63,7 +63,7 @@ export default function TribunalListScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader title="Tribunal" />
+      <AppHeader variant="workspace" title="Tribunal" tone="light" actions="bar" />
       <ScrollView
         contentContainerStyle={styles.inner}
         refreshControl={
@@ -72,13 +72,13 @@ export default function TribunalListScreen() {
             onRefresh={() => {
               void load();
             }}
-            tintColor={colors.primary}
+            tintColor={shell.green}
           />
         }
       >
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading && hearings.length === 0 ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+          <ActivityIndicator color={shell.green} style={{ marginTop: 32 }} />
         ) : hearings.length === 0 ? (
           <EmptyState
             icon="scale-outline"
@@ -115,22 +115,22 @@ export default function TribunalListScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: shell.bg },
   inner: { padding: 16, paddingBottom: 40, gap: 10 },
-  error: { color: colors.destructive, fontSize: 12 },
+  error: { color: shell.red, fontSize: 12 },
   card: {
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 14,
+    borderColor: shell.line,
+    backgroundColor: shell.white,
+    borderRadius: 13,
     padding: 14,
     gap: 4,
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  type: { color: '#fb7185', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  status: { color: colors.amber, fontSize: 10, fontWeight: '700' },
-  statusDone: { color: colors.primary },
-  address: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  summary: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  meta: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  type: { color: shell.red, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+  status: { color: shell.amber, fontSize: 10, fontWeight: '700' },
+  statusDone: { color: shell.greenDark },
+  address: { color: shell.ink, fontSize: 15, fontWeight: '700' },
+  summary: { color: shell.muted, fontSize: 12, lineHeight: 17 },
+  meta: { color: shell.muted, fontSize: 11, marginTop: 4 },
 });

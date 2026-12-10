@@ -25,6 +25,14 @@
         "EXPO_PUBLIC_API_URL": "https://crossub-api-staging.onrender.com"
       }
     },
+    "cros-inspect-staging": {
+      "autoIncrement": true,
+      "distribution": "store",
+      "channel": "staging",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://crossub-api-staging.onrender.com"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "channel": "production",
@@ -41,8 +49,15 @@
       "ios": {
         "ascAppId": "6822973115",
         "appleTeamId": "KQ997HDJ7H",
+        "companyName": "CROSSUB PROPERTY MANAGEMENT PTY LTD"
+      }
+    },
+    "cros-inspect-staging": {
+      "ios": {
+        "ascAppId": "6812279119",
+        "appleTeamId": "KQ997HDJ7H",
         "companyName": "CROSSUB PROPERTY MANAGEMENT PTY LTD",
-        "groups": ["Dev Test"]
+        "groups": ["Team (Expo)"]
       }
     },
     "preview": {

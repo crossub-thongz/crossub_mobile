@@ -1,3 +1,24 @@
+/** Light shell from the inspection app demo. Top-level menus only. */
+export const shell = {
+  bg: '#f4f7f5',
+  white: '#ffffff',
+  surface: '#f8faf9',
+  line: '#e4eae7',
+  ink: '#17211e',
+  muted: '#71807a',
+  green: '#08a982',
+  greenDark: '#087e63',
+  greenSoft: '#e7f7f1',
+  amber: '#a76514',
+  amberSoft: '#fff5e6',
+  blue: '#316fc4',
+  blueSoft: '#edf4ff',
+  red: '#c2484e',
+  redSoft: '#fff0f0',
+  track: '#f1f5f3',
+  datebox: '#f0f5f2',
+} as const;
+
 export const colors = {
   background: '#0b0f10',
   card: '#111617',

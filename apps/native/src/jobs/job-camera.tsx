@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,6 +29,21 @@ import { LocalPhotoView } from '@/src/ui/local-photo-view';
 import { useThumbReachLift } from '@/src/ui/use-scroll-end-padding';
 
 type Lens = 0.5 | 1 | 2;
+
+const IOS_ULTRA = 'AVCaptureDeviceTypeBuiltInUltraWideCamera';
+const IOS_TELE = 'AVCaptureDeviceTypeBuiltInTelephotoCamera';
+const IOS_TRIPLE = 'AVCaptureDeviceTypeBuiltInTripleCamera';
+const IOS_DUAL_WIDE = 'AVCaptureDeviceTypeBuiltInDualWideCamera';
+
+/**
+ * Ultra-wide iPhones report a maximum video zoom factor of 123.75 on the
+ * combined back camera. Expo maps zoom with `max ^ zoom` once that camera
+ * is selected, and the Camera app's 2× button is factor 4.
+ */
+const IOS_VIRTUAL_2X_ZOOM = Math.log(4) / Math.log(123.75);
+
+/** Single-lens iPhones whose wide camera tops out near 124× rather than 16×. */
+const WIDE_ONLY_HIGH_MAX = new Set(['iPhone14,6', 'iPhone17,5', 'iPhone18,4']);
 
 type JobCameraProps = {
   visible: boolean;
@@ -66,18 +82,42 @@ function cameraErrorMessage(err: unknown, fallback: string): string {
   return raw.length > 140 ? fallback : raw;
 }
 
-function zoomForLens(lens: Lens): number {
-  // Expo Go's Android camera will not go below 1×, which is this phone's standard
-  // lens. 0 is that widest view, so the 0.5 button uses it. 0.3 matched the
-  // phone camera's 2× button, and 1× sits between those two.
-  if (Platform.OS === 'android') {
-    if (lens === 0.5) return 0;
-    if (lens === 2) return 0.3;
-    return 0.22;
+function iosMachineId(): string {
+  const ios = Constants.platform?.ios as { platform?: string } | undefined;
+  return ios?.platform ?? '';
+}
+
+/**
+ * Match the iPhone Camera app. 0.5× and 2× use the combined back camera:
+ * factor 1 is 0.5× and factor 4 is 2×. 1× stays on the default camera at
+ * zoom 0, which Expo already clamps to the wide lens.
+ */
+function cameraStop(lens: Lens, deviceTypes: readonly string[]): { selectedLens: string; zoom: number } {
+  if (Platform.OS !== 'ios') {
+    // Android zoom is a fraction of the maximum ratio, and the installed
+    // camera module will not go below 1×. Zoom 0 is exactly 1×. 0.2 is 2×
+    // when that maximum is 10×, which is the usual Android range.
+    if (lens === 2) return { selectedLens: '', zoom: 0.2 };
+    return { selectedLens: '', zoom: 0 };
   }
-  if (lens === 0.5) return 0;
-  if (lens === 2) return 0.45;
-  return 0.08;
+
+  const has = (id: string) => deviceTypes.includes(id);
+  const virtual = has(IOS_TRIPLE) ? IOS_TRIPLE : has(IOS_DUAL_WIDE) ? IOS_DUAL_WIDE : '';
+
+  if ((lens === 0.5 || lens === 2) && virtual) {
+    return { selectedLens: virtual, zoom: lens === 2 ? IOS_VIRTUAL_2X_ZOOM : 0 };
+  }
+
+  if (lens === 0.5 && has(IOS_ULTRA)) return { selectedLens: IOS_ULTRA, zoom: 0 };
+
+  if (lens === 2 && has(IOS_TELE)) return { selectedLens: IOS_TELE, zoom: 0 };
+
+  if (lens === 2) {
+    const wideMax = WIDE_ONLY_HIGH_MAX.has(iosMachineId()) ? 123.75 : 16;
+    return { selectedLens: '', zoom: Math.log(2) / Math.log(wideMax) };
+  }
+
+  return { selectedLens: '', zoom: 0 };
 }
 
 export function JobCamera({
@@ -108,6 +148,7 @@ export function JobCamera({
   const [stalled, setStalled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>(1);
+  const [deviceTypes, setDeviceTypes] = useState<string[]>([]);
   const [zoomNudge, setZoomNudge] = useState(0);
   const [shots, setShots] = useState<LocalPhoto[]>([]);
   const [reviewUri, setReviewUri] = useState<string | null>(null);
@@ -126,6 +167,7 @@ export function JobCamera({
     cancelledRef.current = false;
     setError(null);
     setLens(1);
+    setDeviceTypes([]);
     setZoomNudge(0);
     setReviewUri(null);
     return () => {
@@ -350,6 +392,7 @@ export function JobCamera({
     return () => cancelAnimationFrame(frame);
   }, [shots.length]);
 
+  const stop = cameraStop(lens, deviceTypes);
   const shutterDisabled = busy || !ready || room < 1;
   const reviewed = reviewUri ? shots.find((shot) => shot.uri === reviewUri) : undefined;
 
@@ -419,11 +462,21 @@ export function JobCamera({
               ref={cameraRef}
               style={styles.preview}
               facing="back"
-              zoom={Math.min(1, zoomForLens(lens) + zoomNudge)}
+              selectedLens={Platform.OS === 'ios' ? stop.selectedLens : undefined}
+              zoom={Math.min(1, stop.zoom + zoomNudge)}
+              onAvailableLensesChanged={(event) => {
+                setDeviceTypes(event.lenses.map((item) => item.deviceType));
+              }}
               onCameraReady={() => {
                 readyRef.current = true;
                 setReady(true);
                 setStalled(false);
+                void cameraRef.current
+                  ?.getAvailableLensesAsync()
+                  .then((available) =>
+                    setDeviceTypes(available.map((item) => item.deviceType)),
+                  )
+                  .catch(() => setDeviceTypes([]));
                 if (Platform.OS !== 'android') return;
                 // The first zoom is ignored until the camera reports its zoom range.
                 if (zoomNudgeTimer.current) clearTimeout(zoomNudgeTimer.current);

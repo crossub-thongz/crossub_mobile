@@ -1,22 +1,31 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter } from 'expo-router';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/src/account/account-context';
 import { useLedger } from '@/src/account/ledger-context';
 import { useAuth } from '@/src/auth/auth-context';
-import { INSPECTOR_HOURLY_RATE_AUD } from '@/src/constants/inspection';
 import {
   REGISTRATION_STATUS_LABEL,
   type RegistrationStatusKey,
 } from '@/src/constants/inspector-registration';
-import { useInspections } from '@/src/inspections/inspections-context';
-import { displayName, formatCurrency, formatDate, isThisWeek, personInitials } from '@/src/lib/datetime';
+import { displayName, formatCurrency, formatDate, personInitials } from '@/src/lib/datetime';
+import { loadPoolLocationPrefs } from '@/src/lib/pool-location';
+import {
+  earningsPath,
+  helpPath,
+  notificationsPath,
+  profilePath,
+  settingsPath,
+  weeklyAvailabilityPath,
+} from '@/src/lib/routes';
 import { openSingleton } from '@/src/lib/singleton-route';
 import { useOffline } from '@/src/offline/offline-context';
-import { colors } from '@/src/theme';
+import { shell } from '@/src/theme';
 import { AppHeader } from '@/src/ui/app-header';
-import { MORE_NAV_SECTIONS, moreNavForLevel } from '@/src/ui/more-nav';
+
+type MenuIcon = ComponentProps<typeof Ionicons>['name'];
 
 function statusLabel(status?: string | null): string | undefined {
   if (!status) return undefined;
@@ -26,15 +35,41 @@ function statusLabel(status?: string | null): string | undefined {
   return status;
 }
 
+function MenuRow({
+  icon,
+  title,
+  subtitle,
+  onPress,
+}: {
+  icon: MenuIcon;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.row}>
+      <View style={styles.rowIcon}>
+        <Ionicons name={icon} size={15} color={shell.greenDark} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowSub} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+      <Text style={styles.chev}>›</Text>
+    </Pressable>
+  );
+}
+
 export default function MoreScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const { registration, profile, accessLevel, tribunalQualified, selfManaged, agencyName } =
-    useAccount();
-  const { completedJobs } = useInspections();
+  const { registration, selfManaged, agencyName } = useAccount();
   const { weeklyEarnings, unclaimedEarnings } = useLedger();
   const { pendingSync } = useOffline();
+  const [serviceArea, setServiceArea] = useState('Set your service area');
   const name = user ? displayName(user) : 'Inspector';
   const initials = personInitials({
     firstName: user?.firstName,
@@ -43,16 +78,43 @@ export default function MoreScreen() {
     email: user?.email,
   });
   const approved = registration?.registrationStatus === 'approved';
-  const weekJobs = completedJobs.filter((job) =>
-    isThisWeek(job.scheduledTime || job.scheduledDate),
-  );
-  const menu = moreNavForLevel(accessLevel, { selfManaged });
+  const roleLine = selfManaged
+    ? `Property manager · ${agencyName ?? 'Your agency'}`
+    : approved
+      ? 'Inspector · Approved'
+      : `Inspector · ${statusLabel(registration?.registrationStatus) ?? 'Profile'}`;
+  const open = (href: string) => openSingleton(router, pathname, href);
+  const licenceLine = approved
+    ? 'Approved · details up to date'
+    : (statusLabel(registration?.registrationStatus) ?? 'Add your licence details');
+
+  useEffect(() => {
+    void loadPoolLocationPrefs().then((prefs) => {
+      const place = prefs.origin?.label ?? 'Current location';
+      const radius = prefs.radiusKm == null ? 'any distance' : `within ${prefs.radiusKm} km`;
+      setServiceArea(`${place} · ${radius}`);
+    });
+  }, []);
 
   return (
     <View style={styles.safe}>
-      <AppHeader />
+      <AppHeader variant="workspace" title="Profile" tone="light" actions="bar" />
       <ScrollView contentContainerStyle={styles.inner}>
-        <View style={styles.profile}>
+        <View style={styles.screenHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.screenTitle}>Profile</Text>
+            <Text style={styles.screenSub}>Account and preferences</Text>
+          </View>
+          <Pressable
+            onPress={() => open(settingsPath)}
+            accessibilityLabel="Profile settings"
+            style={styles.iconButton}
+          >
+            <Ionicons name="settings-outline" size={18} color="#62716b" />
+          </Pressable>
+        </View>
+
+        <View style={styles.hero}>
           <View style={styles.avatar}>
             <Text style={styles.initials}>{initials}</Text>
           </View>
@@ -60,109 +122,103 @@ export default function MoreScreen() {
             <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
-            <View style={styles.tags}>
-              {selfManaged ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{agencyName ?? 'Your agency'}</Text>
-                </View>
-              ) : approved ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{REGISTRATION_STATUS_LABEL.approved}</Text>
-                </View>
-              ) : registration?.registrationStatus ? (
-                <View style={styles.badgeMuted}>
-                  <Text style={styles.badgeMutedText}>
-                    {statusLabel(registration.registrationStatus)}
-                  </Text>
-                </View>
-              ) : null}
-              {selfManaged ? null : (
-                <View style={[styles.tribunalTag, tribunalQualified && styles.tribunalTagOn]}>
-                  <Ionicons
-                    name="scale-outline"
-                    size={11}
-                    color={tribunalQualified ? '#fff' : colors.muted}
-                  />
-                  <Text
-                    style={[styles.tribunalTagText, tribunalQualified && styles.tribunalTagTextOn]}
-                  >
-                    Tribunal qualified
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.meta} numberOfLines={1}>
-              {registration?.email ?? profile?.email ?? user?.email}
+            <Text style={styles.role} numberOfLines={1}>
+              {roleLine}
             </Text>
-            {registration?.mobile || profile?.phone ? (
-              <Text style={styles.meta} numberOfLines={1}>
-                {registration?.mobile ?? profile?.phone}
-              </Text>
-            ) : null}
+            <Pressable onPress={() => open(profilePath)}>
+              <Text style={styles.link}>Personal details ›</Text>
+            </Pressable>
           </View>
         </View>
 
-        <View style={styles.stats}>
-          {selfManaged ? null : (
-          <View style={styles.stat}>
-            <Ionicons name="wallet-outline" size={16} color={colors.primary} />
-            <Text style={styles.statValue}>{formatCurrency(weeklyEarnings)}</Text>
-            <Text style={styles.statLabel}>This week</Text>
-            <Text style={styles.statHint}>${INSPECTOR_HOURLY_RATE_AUD}/hr guideline</Text>
+        {selfManaged ? (
+          <View style={styles.summary}>
+            <Text style={styles.kicker}>AGENCY</Text>
+            <Text style={styles.agency}>{agencyName ?? 'Your agency'}</Text>
+            <Text style={styles.role}>Property manager</Text>
           </View>
-          )}
-          <View style={styles.stat}>
-            <Ionicons name="time-outline" size={16} color={colors.primary} />
-            <Text style={styles.statValue}>{weekJobs.length}</Text>
-            <Text style={styles.statLabel}>Completed inspections</Text>
-          </View>
-          {selfManaged ? null : (
-          <View style={styles.stat}>
-            <Ionicons name="wallet-outline" size={16} color={colors.amber} />
-            <Text style={[styles.statValue, { color: colors.amber }]}>
-              {formatCurrency(unclaimedEarnings)}
-            </Text>
-            <Text style={styles.statLabel}>Unclaimed payments</Text>
-          </View>
-          )}
-        </View>
-
-        {MORE_NAV_SECTIONS.map((section) => {
-          const items = menu.filter((item) => item.section === section.id);
-          if (items.length === 0) return null;
-          return (
-            <View key={section.id} style={styles.group}>
-              <Text style={styles.groupTitle}>{section.title}</Text>
-              <View style={styles.nav}>
-                {items.map((item, index) => (
-                  <Pressable
-                    key={`${item.href}-${item.label}`}
-                    onPress={() => openSingleton(router, pathname, item.href)}
-                    style={[styles.row, index === items.length - 1 && styles.rowLast]}
-                  >
-                    <View style={styles.rowIcon}>
-                      <Ionicons name={item.icon} size={18} color={colors.primary} />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.rowTitle}>{item.label}</Text>
-                      <Text
-                        style={[
-                          styles.rowSub,
-                          item.label === 'Settings' && pendingSync > 0 ? styles.rowSubWarn : null,
-                        ]}
-                      >
-                        {item.label === 'Settings' && pendingSync > 0
-                          ? `${pendingSync} change${pendingSync === 1 ? '' : 's'} waiting to sync`
-                          : item.subtitle}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                  </Pressable>
-                ))}
-              </View>
+        ) : (
+          <Pressable onPress={() => open(earningsPath)} style={styles.summary}>
+            <View style={styles.summaryCol}>
+              <Text style={styles.kicker}>PAYMENTS THIS WEEK</Text>
+              <Text style={styles.summaryValue}>{formatCurrency(weeklyEarnings)}</Text>
             </View>
-          );
-        })}
+            <View style={styles.summaryCol}>
+              <Text style={styles.kicker}>UNCLAIMED</Text>
+              <Text style={styles.unclaimed}>{formatCurrency(unclaimedEarnings)}</Text>
+            </View>
+            <Text style={styles.link}>›</Text>
+          </Pressable>
+        )}
+
+        {selfManaged ? (
+          <View>
+            <Text style={styles.section}>Account</Text>
+            <MenuRow
+              icon="business-outline"
+              title="Agency access"
+              subtitle="Agency and role details"
+              onPress={() => open(profilePath)}
+            />
+            <MenuRow
+              icon="notifications-outline"
+              title="Notifications"
+              subtitle="Push and email preferences"
+              onPress={() => open(notificationsPath)}
+            />
+            <MenuRow
+              icon="help-circle-outline"
+              title="Help & support"
+              subtitle="Contact CROSSUB support"
+              onPress={() => open(helpPath)}
+            />
+          </View>
+        ) : (
+          <View>
+            <Text style={styles.section}>Work settings</Text>
+            <MenuRow
+              icon="time-outline"
+              title="Availability"
+              subtitle="Choose when you can accept jobs"
+              onPress={() => open(weeklyAvailabilityPath)}
+            />
+            <MenuRow
+              icon="location-outline"
+              title="Service area"
+              subtitle={serviceArea}
+              onPress={() => open('/pool')}
+            />
+            <MenuRow
+              icon="reader-outline"
+              title="Licences & registration"
+              subtitle={licenceLine}
+              onPress={() => open(profilePath)}
+            />
+            <MenuRow
+              icon="cash-outline"
+              title="Payments"
+              subtitle="History and payout details"
+              onPress={() => open(earningsPath)}
+            />
+            <Text style={styles.section}>App</Text>
+            <MenuRow
+              icon="notifications-outline"
+              title="Notifications"
+              subtitle={
+                pendingSync > 0
+                  ? `${pendingSync} change${pendingSync === 1 ? '' : 's'} waiting to sync`
+                  : 'Push and email preferences'
+              }
+              onPress={() => open(notificationsPath)}
+            />
+            <MenuRow
+              icon="help-circle-outline"
+              title="Help & support"
+              subtitle="Contact CROSSUB support"
+              onPress={() => open(helpPath)}
+            />
+          </View>
+        )}
 
         <Pressable
           onPress={() => {
@@ -170,7 +226,7 @@ export default function MoreScreen() {
           }}
           style={styles.signOut}
         >
-          <Ionicons name="log-out-outline" size={18} color={colors.destructive} />
+          <Ionicons name="log-out-outline" size={18} color={shell.red} />
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
 
@@ -188,114 +244,81 @@ export default function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  inner: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 },
-  profile: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  safe: { flex: 1, backgroundColor: shell.white },
+  inner: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 32 },
+  screenHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 15,
+  },
+  screenTitle: { color: shell.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.7 },
+  screenSub: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  iconButton: { padding: 4 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 14 },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(0,212,164,0.2)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#e1f3eb',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initials: { color: colors.primary, fontSize: 18, fontWeight: '700' },
-  name: { color: colors.text, fontSize: 20, fontWeight: '600' },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  badge: {
-    backgroundColor: colors.primary,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  badgeText: { color: colors.primaryFg, fontSize: 10, fontWeight: '500' },
-  badgeMuted: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  badgeMutedText: { color: colors.muted, fontSize: 10, fontWeight: '500' },
-  tribunalTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(107,114,128,0.5)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  tribunalTagOn: {
-    backgroundColor: '#0ea5e9',
-    borderStyle: 'solid',
-    borderColor: '#0ea5e9',
-  },
-  tribunalTagText: { color: colors.muted, fontSize: 10, fontWeight: '500' },
-  tribunalTagTextOn: { color: '#fff' },
-  meta: { color: colors.muted, fontSize: 12, marginTop: 8 },
-  stats: { flexDirection: 'row', gap: 8 },
-  stat: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 10,
-  },
-  statValue: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: 8 },
-  statLabel: { color: colors.muted, fontSize: 10, marginTop: 2, lineHeight: 13 },
-  statHint: { color: colors.muted, fontSize: 10 },
-  group: { gap: 8 },
-  groupTitle: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    paddingHorizontal: 4,
-  },
-  nav: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  row: {
+  initials: { color: shell.greenDark, fontSize: 16, fontWeight: '800' },
+  name: { color: shell.ink, fontSize: 15, fontWeight: '800' },
+  role: { color: shell.muted, fontSize: 9, lineHeight: 14, marginTop: 3 },
+  link: { color: shell.greenDark, fontSize: 11, fontWeight: '700', paddingVertical: 5 },
+  summary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    backgroundColor: '#f5faf7',
+    borderWidth: 1,
+    borderColor: shell.line,
+    borderRadius: 13,
+    padding: 12,
+    marginBottom: 8,
   },
-  rowLast: { borderBottomWidth: 0 },
+  summaryCol: { flex: 1 },
+  kicker: { color: shell.muted, fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
+  summaryValue: { color: shell.ink, fontSize: 21, fontWeight: '800', marginTop: 4 },
+  unclaimed: { color: shell.amber, fontSize: 13, fontWeight: '800', marginTop: 6 },
+  agency: { color: shell.ink, fontSize: 15, fontWeight: '700', marginTop: 4 },
+  section: { color: shell.ink, fontSize: 13, fontWeight: '700', marginTop: 16, marginBottom: 9 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 11,
+    backgroundColor: shell.white,
+    borderWidth: 1,
+    borderColor: shell.line,
+    borderRadius: 11,
+    marginBottom: 7,
+  },
   rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0,212,164,0.1)',
+    width: 29,
+    height: 29,
+    borderRadius: 9,
+    backgroundColor: '#eff8f4',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  rowSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  rowSubWarn: { color: colors.amber },
+  rowTitle: { color: shell.ink, fontSize: 11, fontWeight: '700', marginBottom: 3 },
+  rowSub: { color: shell.muted, fontSize: 9, lineHeight: 14 },
+  chev: { color: '#98a39e', fontSize: 18 },
   signOut: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.35)',
-    backgroundColor: 'rgba(239,68,68,0.08)',
-    borderRadius: 14,
+    borderColor: '#f0d0d2',
+    backgroundColor: shell.redSoft,
+    borderRadius: 11,
     paddingVertical: 14,
+    marginTop: 12,
   },
-  signOutText: { color: colors.destructive, fontWeight: '700' },
-  member: { color: colors.muted, fontSize: 11, textAlign: 'center' },
+  signOutText: { color: shell.red, fontWeight: '700' },
+  member: { color: shell.muted, fontSize: 11, textAlign: 'center', marginTop: 12 },
 });

@@ -1,92 +1,106 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { JobReminders } from '@/src/jobs/job-reminders';
 import { useAccount } from '@/src/account/account-context';
-import { useInspections } from '@/src/inspections/inspections-context';
-import { PendingSyncBanner } from '@/src/offline/pending-sync-banner';
+import { useAuth } from '@/src/auth/auth-context';
 import { INSPECTION_PAY_LABEL } from '@/src/constants/inspection';
-import {
-  jobInspectionStarted,
-  jobPrimaryAction,
-} from '@/src/lib/inspection-job-cta';
-import { formatInspectTime, formatShortDate } from '@/src/lib/datetime';
-import { jobDetail } from '@/src/lib/routes';
+import { useInspections } from '@/src/inspections/inspections-context';
+import { JobReminders } from '@/src/jobs/job-reminders';
+import { displayName, greetingForNow } from '@/src/lib/datetime';
+import { propertyAddressLines } from '@/src/lib/property-address';
+import { jobDetail, profilePath, weeklyAvailabilityPath } from '@/src/lib/routes';
 import type { InspectionJob } from '@/src/lib/types';
-import { colors } from '@/src/theme';
+import { PendingSyncBanner } from '@/src/offline/pending-sync-banner';
+import { shell } from '@/src/theme';
 import { AppHeader } from '@/src/ui/app-header';
 
-function DashboardRow({
+const brandMark = require('@/assets/images/brand-mark.png');
+
+function timeParts(iso?: string | null): { clock: string; period: string } {
+  const when = iso ? new Date(iso) : new Date(NaN);
+  if (Number.isNaN(when.getTime())) return { clock: '–', period: '' };
+  const formatted = new Intl.DateTimeFormat('en-AU', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(when);
+  const match = formatted.match(/^(.*)\s*(am|pm)$/i);
+  if (!match) return { clock: formatted, period: '' };
+  return { clock: match[1].trim(), period: match[2].toUpperCase() };
+}
+
+function durationLine(label?: string | null): string {
+  const text = label?.trim();
+  if (!text) return '';
+  if (/^(approx|about)\b/i.test(text)) return text.replace(/^about\b/i, 'Approx.');
+  return `Approx. ${text}`;
+}
+
+function ScheduleCard({
   job,
-  last,
-  onAction,
-  onDetails,
+  onOpen,
 }: {
   job: InspectionJob;
-  last?: boolean;
-  onAction: (href: string) => void;
-  onDetails: () => void;
+  onOpen: () => void;
 }) {
-  const { getDraft } = useInspections();
-  const { selfManaged } = useAccount();
-  const action = jobPrimaryAction(job, jobInspectionStarted(job, getDraft(job.id)), selfManaged);
-  const agent = job.agentCompany || job.agentName || '—';
+  const { street, locality } = propertyAddressLines(job);
+  const time = timeParts(job.scheduledTime || job.scheduledDate);
+  const duration = durationLine(job.durationLabel);
+  const type = `${INSPECTION_PAY_LABEL[job.type]} inspection`;
   return (
-    <View style={[styles.dashRow, last && styles.dashRowLast]}>
-      <View style={styles.dashTime}>
-        <Text style={styles.dashTimeText}>{formatInspectTime(job.scheduledTime)}</Text>
-        <Text style={styles.dashDate}>{formatShortDate(job.scheduledDate || job.scheduledTime)}</Text>
-      </View>
-      <View style={styles.dashBar} />
-      <View style={styles.dashBody}>
-        <Text style={styles.dashStreet} numberOfLines={1}>
-          {job.propertyAddress}
-        </Text>
-        <Text style={styles.dashType}>{INSPECTION_PAY_LABEL[job.type]} Inspection</Text>
-        <View style={styles.agentRow}>
-          <Ionicons name="person-outline" size={12} color={colors.muted} />
-          <Text style={styles.dashAgent} numberOfLines={1}>
-            Agent: {agent}
+    <View style={styles.card}>
+      <Pressable onPress={onOpen} style={styles.cardTop}>
+        <View style={styles.timeCol}>
+          <Text style={styles.timeClock} numberOfLines={1}>
+            {time.clock}
           </Text>
+          {time.period ? <Text style={styles.timePeriod}>{time.period}</Text> : null}
         </View>
-      </View>
-      <Pressable
-        disabled={action.disabled}
-        onPress={() => {
-          if (!action.disabled) onAction(action.href);
-        }}
-        style={[styles.pill, action.disabled && styles.pillDisabled]}
-      >
-        <Text style={[styles.pillText, action.disabled && styles.pillTextMuted]}>
-          {action.label}
-          {!action.disabled ? ' ›' : ''}
-        </Text>
+        <View style={styles.cardBody}>
+          <Text style={styles.type}>{type}</Text>
+          <Text style={styles.street} numberOfLines={2}>
+            {street}
+          </Text>
+          {locality ? (
+            <Text style={styles.locality} numberOfLines={1}>
+              {locality}
+            </Text>
+          ) : null}
+          {duration ? (
+            <View style={styles.duration}>
+              <Ionicons name="time-outline" size={13} color={shell.muted} />
+              <Text style={styles.durationText}>{duration}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.chev}>›</Text>
       </Pressable>
-      <Pressable onPress={onDetails} hitSlop={8} style={styles.moreBtn}>
-        <Ionicons name="ellipsis-vertical" size={16} color={colors.muted} />
+      <Pressable onPress={onOpen} style={styles.viewBtn}>
+        <Text style={styles.viewBtnText}>View inspection</Text>
       </Pressable>
     </View>
   );
 }
 
 export default function HomeScreen() {
-  const { todaysJobs, upcomingJobs, overdueJobs, refreshing, error, refresh } =
-    useInspections();
+  const { todaysJobs, refreshing, error, refresh } = useInspections();
+  const { selfManaged } = useAccount();
+  const { user } = useAuth();
   const router = useRouter();
-  const list = [...todaysJobs];
-  const go = (href: string) => router.push(href as never);
+  const name = user ? displayName(user) : '';
+  const first = user?.firstName?.trim() || name.split(' ')[0] || 'there';
+  const todayLabel = new Intl.DateTimeFormat('en-AU', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
+  const countLabel = `${todaysJobs.length} inspection${todaysJobs.length === 1 ? '' : 's'}`;
+  const openJob = (id: string) => router.push(jobDetail(id) as never);
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="home" />
+      <AppHeader variant="workspace" tone="light" actions="bar" mark={brandMark} />
       <ScrollView
         contentContainerStyle={styles.inner}
         refreshControl={
@@ -95,7 +109,7 @@ export default function HomeScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={colors.primary}
+            tintColor={shell.green}
           />
         }
       >
@@ -103,113 +117,123 @@ export default function HomeScreen() {
         <PendingSyncBanner />
         <JobReminders />
 
-        <View style={styles.glance}>
-          <Pressable onPress={() => router.push('/inspect')} style={styles.glanceCard}>
-            <Ionicons name="calendar-outline" size={16} color={colors.primary} style={styles.glanceIcon} />
-            <Text style={[styles.glanceValue, { color: colors.primary }]}>{todaysJobs.length}</Text>
-            <Text style={styles.glanceLabel}>Today Inspections</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/inspect?tab=upcoming' as never)}
-            style={styles.glanceCard}
-          >
-            <Ionicons name="calendar-outline" size={16} color={colors.blue} style={styles.glanceIcon} />
-            <Text style={[styles.glanceValue, { color: colors.blue }]}>{upcomingJobs.length}</Text>
-            <Text style={styles.glanceLabel}>Upcoming Inspections</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/inspect?tab=overdue' as never)}
-            style={styles.glanceCard}
-          >
-            <Ionicons name="alert-circle-outline" size={16} color={colors.red} style={styles.glanceIcon} />
-            <Text style={[styles.glanceValue, { color: colors.red }]}>{overdueJobs.length}</Text>
-            <Text style={styles.glanceLabel}>Overdue Inspections</Text>
+        <Text style={styles.greeting} numberOfLines={2}>
+          {greetingForNow()}, {first}
+        </Text>
+        <Text style={styles.date}>{todayLabel}</Text>
+
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>Today's schedule</Text>
+          <View style={styles.countPill}>
+            <Text style={styles.countText}>{countLabel}</Text>
+          </View>
+          <Pressable onPress={() => router.push('/inspect' as never)} style={styles.viewAll}>
+            <Text style={styles.viewAllText}>View all ›</Text>
           </Pressable>
         </View>
 
-        <View style={styles.todayCard}>
-          <View style={styles.todayHead}>
-            <Text style={styles.todayTitle}>Today's Inspections</Text>
-            <Pressable onPress={() => router.push('/inspect')}>
-              <Text style={styles.viewAll}>View all</Text>
-            </Pressable>
+        {todaysJobs.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>No inspections scheduled</Text>
           </View>
-          {list.length === 0 ? (
-            <Text style={styles.empty}>No inspections scheduled for today.</Text>
-          ) : (
-            list.map((job, index) => (
-              <DashboardRow
-                key={job.id}
-                job={job}
-                last={index === list.length - 1}
-                onAction={go}
-                onDetails={() => router.push(jobDetail(job.id))}
-              />
-            ))
-          )}
-        </View>
+        ) : (
+          todaysJobs.map((job) => (
+            <ScheduleCard key={job.id} job={job} onOpen={() => openJob(job.id)} />
+          ))
+        )}
+
+        <Pressable
+          onPress={() =>
+            router.push((selfManaged ? profilePath : weeklyAvailabilityPath) as never)
+          }
+          style={styles.availability}
+        >
+          <Ionicons name="calendar-outline" size={18} color={shell.greenDark} />
+          <Text style={styles.availabilityText}>My availability</Text>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  inner: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 16 },
-  error: { color: colors.destructive },
-  glance: { flexDirection: 'row', gap: 8 },
-  glanceCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+  safe: { flex: 1, backgroundColor: shell.white },
+  inner: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 28 },
+  error: { color: shell.red, marginBottom: 8 },
+  greeting: {
+    color: shell.ink,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
   },
-  glanceIcon: { position: 'absolute', top: 10, right: 10 },
-  glanceValue: { fontSize: 28, fontWeight: '700', lineHeight: 28 },
-  glanceLabel: { color: colors.muted, fontSize: 11, marginTop: 8, lineHeight: 14 },
-  todayCard: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+  date: { color: shell.muted, fontSize: 14, marginTop: 6 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 22,
+    marginBottom: 14,
   },
-  todayHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  todayTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  viewAll: { color: colors.primary, fontSize: 12, fontWeight: '500' },
-  empty: { color: colors.muted, textAlign: 'center', fontSize: 12, paddingVertical: 24 },
-  dashRow: {
+  sectionTitle: { color: shell.ink, fontSize: 18, fontWeight: '800' },
+  countPill: {
+    backgroundColor: shell.track,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  countText: { color: shell.muted, fontSize: 11, fontWeight: '600' },
+  viewAll: { marginLeft: 'auto' },
+  viewAllText: { color: shell.greenDark, fontSize: 13, fontWeight: '700' },
+  empty: {
+    backgroundColor: shell.track,
+    borderRadius: 14,
+    paddingVertical: 18,
+    alignItems: 'center',
+  },
+  emptyText: { color: shell.muted, fontSize: 14 },
+  card: {
+    borderWidth: 1,
+    borderColor: shell.line,
+    backgroundColor: shell.white,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  timeCol: {
+    borderRightWidth: 2,
+    borderRightColor: shell.line,
+    paddingRight: 12,
+    marginRight: 2,
+  },
+  timeClock: { color: shell.ink, fontSize: 20, fontWeight: '800' },
+  timePeriod: { color: shell.muted, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  cardBody: { flex: 1, minWidth: 0 },
+  type: { color: shell.greenDark, fontSize: 13, fontWeight: '700' },
+  street: { color: shell.ink, fontSize: 16, fontWeight: '800', marginTop: 4 },
+  locality: { color: shell.muted, fontSize: 13, marginTop: 2 },
+  duration: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  durationText: { color: shell.muted, fontSize: 12 },
+  chev: { color: '#98a39e', fontSize: 22, lineHeight: 24 },
+  viewBtn: {
+    marginTop: 14,
+    backgroundColor: shell.green,
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  viewBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  availability: {
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    paddingVertical: 12,
-  },
-  dashRowLast: { borderBottomWidth: 0 },
-  dashTime: { width: 68 },
-  dashTimeText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  dashDate: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  dashBar: { width: 2, alignSelf: 'stretch', backgroundColor: colors.primary, borderRadius: 99 },
-  dashBody: { flex: 1, minWidth: 0 },
-  dashStreet: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  dashType: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  agentRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  dashAgent: { color: colors.muted, fontSize: 11, flex: 1 },
-  pill: {
     borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 999,
-    height: 32,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
+    borderColor: shell.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
-  pillDisabled: { borderColor: colors.border },
-  pillText: { color: colors.primary, fontSize: 11, fontWeight: '500' },
-  pillTextMuted: { color: colors.muted },
-  moreBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  availabilityText: { flex: 1, color: shell.ink, fontSize: 15, fontWeight: '700' },
 });

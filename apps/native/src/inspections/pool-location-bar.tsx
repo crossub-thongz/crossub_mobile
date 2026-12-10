@@ -25,7 +25,16 @@ import {
 } from '@/src/lib/pool-location';
 import { promptMapSearch } from '@/src/lib/open-map';
 import type { GeoPoint } from '@/src/lib/travel';
-import { colors } from '@/src/theme';
+
+const palette = {
+  line: '#e4eae7',
+  white: '#ffffff',
+  surface: '#f8faf9',
+  ink: '#17211e',
+  muted: '#71807a',
+  greenDark: '#087e63',
+  greenSoft: '#e7f7f1',
+} as const;
 
 export {
   POOL_RADIUS_OPTIONS,
@@ -124,7 +133,7 @@ export function PoolLocationBar({
       <View style={styles.top}>
         <View style={styles.copy}>
           <View style={styles.kickerRow}>
-            <Ionicons name="location" size={14} color={colors.primary} />
+            <Ionicons name="location" size={14} color={palette.greenDark} />
             <Text style={styles.kicker}>Current location</Text>
           </View>
           <Text style={styles.label} numberOfLines={1}>
@@ -158,7 +167,7 @@ export function PoolLocationBar({
               ]}
             />
           ) : (
-            <Ionicons name="map-outline" size={22} color={colors.muted} />
+            <Ionicons name="map-outline" size={22} color={palette.muted} />
           )}
           <View style={styles.mapBadge}>
             <Text style={styles.mapBadgeText}>View on map</Text>
@@ -169,7 +178,7 @@ export function PoolLocationBar({
       <View style={styles.block}>
         {gps && origin?.source === 'custom' ? (
           <Pressable onPress={applyGps} style={styles.gpsBtn}>
-            <Ionicons name="navigate-outline" size={14} color={colors.primary} />
+            <Ionicons name="navigate-outline" size={14} color={palette.greenDark} />
             <Text style={styles.gpsText}>Use my current location</Text>
           </Pressable>
         ) : null}
@@ -194,13 +203,13 @@ export function PoolLocationBar({
         </View>
 
         <View style={styles.searchWrap}>
-          <Ionicons name="search" size={16} color={colors.muted} style={styles.searchIcon} />
+          <Ionicons name="search" size={16} color={palette.muted} style={styles.searchIcon} />
           <AppTextInput
             ref={searchRef}
             value={query}
             onChangeText={setQuery}
             placeholder="Search another area, suburb, postcode or address"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={palette.muted}
             style={styles.search}
             autoCorrect={false}
             autoCapitalize="none"
@@ -243,23 +252,23 @@ export function PoolLocationBar({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: palette.line,
+    backgroundColor: palette.white,
     borderRadius: 16,
     overflow: 'hidden',
   },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12 },
   copy: { flex: 1, minWidth: 0 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  kicker: { color: colors.muted, fontSize: 11 },
-  label: { color: colors.text, fontSize: 18, fontWeight: '600', marginTop: 2 },
-  hint: { color: colors.muted, fontSize: 11, marginTop: 4 },
-  change: { color: colors.primary, fontWeight: '700' },
+  kicker: { color: palette.muted, fontSize: 11 },
+  label: { color: palette.ink, fontSize: 18, fontWeight: '600', marginTop: 2 },
+  hint: { color: palette.muted, fontSize: 11, marginTop: 4 },
+  change: { color: palette.greenDark, fontWeight: '700' },
   map: {
     width: 116,
     height: 88,
     borderRadius: 10,
-    backgroundColor: colors.secondary,
+    backgroundColor: palette.surface,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -271,7 +280,7 @@ const styles = StyleSheet.create({
     marginLeft: -6,
     marginTop: -6,
     borderRadius: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: palette.greenDark,
     borderWidth: 2,
     borderColor: 'rgba(0,212,164,0.8)',
   },
@@ -287,40 +296,40 @@ const styles = StyleSheet.create({
   mapBadgeText: { color: '#fff', fontSize: 9, fontWeight: '500' },
   block: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
   gpsBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  gpsText: { color: colors.primary, fontSize: 12, fontWeight: '600' },
-  meta: { color: colors.muted, fontSize: 11 },
+  gpsText: { color: palette.greenDark, fontSize: 12, fontWeight: '600' },
+  meta: { color: palette.muted, fontSize: 11 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: palette.line,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: 'rgba(28,35,38,0.4)',
+    backgroundColor: palette.white,
   },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.text, fontSize: 11, fontWeight: '700' },
-  chipTextOn: { color: colors.primaryFg },
+  chipOn: { backgroundColor: palette.greenSoft, borderColor: '#bee6d5' },
+  chipText: { color: '#4c5b54', fontSize: 11, fontWeight: '700' },
+  chipTextOn: { color: palette.greenDark },
   searchWrap: { position: 'relative', justifyContent: 'center' },
   searchIcon: { position: 'absolute', left: 12, zIndex: 1 },
   search: {
     height: 44,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: 'rgba(28,35,38,0.6)',
+    borderColor: palette.line,
+    backgroundColor: '#f7f9f8',
     borderRadius: 12,
     paddingLeft: 36,
     paddingRight: 12,
-    color: colors.text,
+    color: palette.ink,
     fontSize: 14,
   },
   hits: { gap: 4 },
   hit: {
     borderRadius: 8,
-    backgroundColor: colors.secondary,
+    backgroundColor: palette.surface,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  hitText: { color: colors.text, fontSize: 13 },
+  hitText: { color: palette.ink, fontSize: 13 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
 });

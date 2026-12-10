@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -7,7 +6,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -15,6 +13,8 @@ import {
 
 import { PoolJobCard } from '@/src/inspections/pool-job-card';
 import { POOL_SORT_LABEL, PoolLocationBar } from '@/src/inspections/pool-location-bar';
+import { AppTextInput } from '@/src/ui/app-text-input';
+import { FilterOption, FilterSection, FilterSheet } from '@/src/ui/filter-sheet';
 import { useAccount } from '@/src/account/account-context';
 import { useSelfManagedRedirect } from '@/src/account/use-self-managed-redirect';
 import { setPoolScreenFocused, useInspections } from '@/src/inspections/inspections-context';
@@ -33,7 +33,7 @@ import {
 import { jobDetail, openBatchPath } from '@/src/lib/routes';
 import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
 import { computeTravelEstimate, jobDestination } from '@/src/lib/travel';
-import { colors } from '@/src/theme';
+import { shell } from '@/src/theme';
 import { AppHeader } from '@/src/ui/app-header';
 import { EmptyState } from '@/src/ui/empty-state';
 
@@ -50,11 +50,14 @@ export default function PoolScreen() {
     error,
     claimingId,
     receivingJobs,
+    toggleReceivingJobs,
     deviceLocation,
     refresh,
     claim,
   } = useInspections();
   const [typeFilter, setTypeFilter] = useState<PoolFilter>('all');
+  const [jobQuery, setJobQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [prefs, setPrefs] = useState<PoolLocationPrefs>(DEFAULT_POOL_PREFS);
   const [prefsReady, setPrefsReady] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
@@ -118,6 +121,28 @@ export default function PoolScreen() {
     return inRadius.map((row) => row.job);
   }, [origin, pool, radiusKm, sort, typeFilter]);
 
+  const visible = useMemo(() => {
+    const q = jobQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((job) =>
+      `${job.propertyAddress} ${job.suburb ?? ''}`.toLowerCase().includes(q),
+    );
+  }, [jobQuery, rows]);
+
+  const filterCount =
+    (typeFilter === 'all' ? 0 : 1) +
+    (radiusKm === DEFAULT_POOL_PREFS.radiusKm ? 0 : 1) +
+    (sort === DEFAULT_POOL_PREFS.sort ? 0 : 1);
+
+  const resetFilters = () => {
+    setTypeFilter('all');
+    setPrefs((prev) => ({
+      ...prev,
+      radiusKm: DEFAULT_POOL_PREFS.radiusKm,
+      sort: DEFAULT_POOL_PREFS.sort,
+    }));
+  };
+
   const radiusLabel = radiusKm == null ? 'any distance' : `${radiusKm}km`;
   const tags: { id: PoolFilter; label: string; count: number }[] = [
     { id: 'all', label: 'ALL', count: pool.length },
@@ -172,7 +197,7 @@ export default function PoolScreen() {
   let empty: ReactNode = null;
   if (!receivingJobs) {
     empty = (
-      <EmptyState
+      <EmptyState tone="light"
         icon="briefcase-outline"
         title="You're on break"
         description="Tap the red bubble in the header to start receiving open inspection jobs from the pool."
@@ -180,7 +205,7 @@ export default function PoolScreen() {
     );
   } else if (error || claimError) {
     empty = (
-      <EmptyState
+      <EmptyState tone="light"
         icon="briefcase-outline"
         title="Could not load the pool"
         description={claimError || error || 'Try again in a moment.'}
@@ -188,7 +213,7 @@ export default function PoolScreen() {
     );
   } else if (loading && pool.length === 0) {
     empty = (
-      <EmptyState
+      <EmptyState tone="light"
         icon="briefcase-outline"
         title="Loading jobs…"
         description="Fetching the latest pool listings."
@@ -196,15 +221,24 @@ export default function PoolScreen() {
     );
   } else if (pool.length === 0) {
     empty = (
-      <EmptyState
+      <EmptyState tone="light"
         icon="briefcase-outline"
         title="No jobs available"
         description="Check back later — new jobs are posted throughout the day."
       />
     );
-  } else if (rows.length === 0) {
+  } else if (rows.length > 0 && visible.length === 0) {
     empty = (
       <EmptyState
+        tone="light"
+        icon="search-outline"
+        title="No matching jobs"
+        description="Try another suburb or postcode."
+      />
+    );
+  } else if (rows.length === 0) {
+    empty = (
+      <EmptyState tone="light"
         icon="briefcase-outline"
         title={
           typeFilter === 'all'
@@ -220,9 +254,9 @@ export default function PoolScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader title="Job Pool" />
+      <AppHeader variant="workspace" title="Task Pool" tone="light" actions="bar" />
       <FlatList
-        data={receivingJobs ? rows : []}
+        data={receivingJobs ? visible : []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshControl={
@@ -231,67 +265,92 @@ export default function PoolScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={colors.primary}
+            tintColor={shell.green}
           />
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <PoolLocationBar
-              origin={origin}
-              gps={deviceLocation}
-              radiusKm={radiusKm}
-              sort={sort}
-              onOriginChange={(next) => setPrefs((prev) => ({ ...prev, origin: next }))}
-              onRadiusChange={(next) => setPrefs((prev) => ({ ...prev, radiusKm: next }))}
-              onSortChange={(next) => setPrefs((prev) => ({ ...prev, sort: next }))}
-            />
-            {inspectorLevelAllows(accessLevel, 'open') ? (
-            <Pressable
-              onPress={() => router.push(openBatchPath)}
-              style={styles.openBatch}
-            >
-              <View style={styles.openIcon}>
-                <Ionicons name="git-branch-outline" size={16} color={colors.primary} />
+            <View style={styles.screenHead}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.screenTitle}>Task Pool</Text>
+                <Text style={styles.screenSub}>Available inspection jobs</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.openTitle}>Open task pool</Text>
-                <Text style={styles.openSub}>
-                  Saturday opens are picked as a set — select yours and the route sets the times.
+              <Pressable
+                onPress={toggleReceivingJobs}
+                style={[styles.receiving, receivingJobs ? styles.receivingOn : styles.receivingOff]}
+              >
+                <Text style={[styles.receivingText, receivingJobs ? styles.receivingTextOn : styles.receivingTextOff]}>
+                  {receivingJobs ? '● RECEIVING' : '● ON BREAK'}
                 </Text>
+              </Pressable>
+            </View>
+            <View style={styles.areaCard}>
+              <Text style={styles.areaKicker}>SEARCH AREA</Text>
+              <View style={styles.areaRow}>
+                <Text style={styles.areaLabel} numberOfLines={1}>
+                  {origin?.label ?? (deviceLocation ? 'Current location' : 'Set a location')}
+                </Text>
+                <Pressable onPress={() => setFiltersOpen(true)}>
+                  <Text style={styles.textButton}>Change</Text>
+                </Pressable>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-            </Pressable>
+            </View>
+            <View style={styles.searchLine}>
+              <View style={styles.search}>
+                <Text style={styles.searchGlyph}>⌕</Text>
+                <AppTextInput
+                  value={jobQuery}
+                  onChangeText={setJobQuery}
+                  placeholder="Search suburb or postcode"
+                  placeholderTextColor="#82908a"
+                  style={styles.searchInput}
+                  autoCorrect={false}
+                  autoCapitalize="words"
+                />
+              </View>
+              <Pressable onPress={() => setFiltersOpen(true)} style={styles.filterBtn}>
+                <Text style={styles.filterText}>☷ Filters</Text>
+                {filterCount > 0 ? (
+                  <View style={styles.filterCount}>
+                    <Text style={styles.filterCountText}>{filterCount}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            </View>
+            {filterCount > 0 ? (
+              <View style={styles.appliedRow}>
+                <View style={styles.applied}>
+                  <Text style={styles.appliedText}>Filters applied</Text>
+                </View>
+                <Pressable onPress={resetFilters}>
+                  <Text style={styles.textButton}>Clear</Text>
+                </Pressable>
+              </View>
             ) : null}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags}>
-              {tags.map((tag) => {
-                const selected = typeFilter === tag.id;
-                return (
-                  <Pressable
-                    key={tag.id}
-                    onPress={() => setTypeFilter(tag.id)}
-                    style={[styles.tag, selected && styles.tagOn]}
-                  >
-                    <Text style={[styles.tagText, selected && styles.tagTextOn]}>{tag.label}</Text>
-                    <View style={[styles.count, selected && styles.countOn]}>
-                      <Text style={[styles.countText, selected && styles.countTextOn]}>{tag.count}</Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            {receivingJobs && rows.length > 0 ? (
-              <View>
-                <Text style={styles.resultTitle}>
-                  {rows.length} job{rows.length === 1 ? '' : 's'} within {radiusLabel}
+            {receivingJobs ? (
+              <View style={styles.metaRow}>
+                <Text style={styles.metaText}>
+                  {visible.length} job{visible.length === 1 ? '' : 's'} available within {radiusLabel}
                 </Text>
-                <Text style={styles.resultSub}>Sorted by {POOL_SORT_LABEL[sort]}</Text>
+                <Pressable onPress={() => setFiltersOpen(true)}>
+                  <Text style={styles.textButton}>Sort: {POOL_SORT_LABEL[sort]} ⌄</Text>
+                </Pressable>
               </View>
+            ) : null}
+            {inspectorLevelAllows(accessLevel, 'open') ? (
+              <Pressable onPress={() => router.push(openBatchPath)} style={styles.openBatch}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.openTitle}>SATURDAY OPEN ROUTE</Text>
+                  <Text style={styles.openSub}>Choose a set of nearby open homes</Text>
+                </View>
+                <Text style={styles.chev}>›</Text>
+              </Pressable>
             ) : null}
           </View>
         }
         ListEmptyComponent={
           loading && pool.length === 0 && receivingJobs ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+            <ActivityIndicator color={shell.green} style={{ marginTop: 24 }} />
           ) : (
             empty ?? undefined
           )
@@ -307,58 +366,140 @@ export default function PoolScreen() {
           />
         )}
       />
+      <FilterSheet
+        visible={filtersOpen}
+        subtitle="Refine available jobs"
+        onClose={() => setFiltersOpen(false)}
+        onReset={resetFilters}
+      >
+        <FilterSection title="Inspection type">
+          {tags.map((tag) => (
+            <FilterOption
+              key={tag.id}
+              label={tag.id === 'all' ? 'All' : tag.label}
+              active={typeFilter === tag.id}
+              onPress={() => setTypeFilter(tag.id)}
+            />
+          ))}
+        </FilterSection>
+        <View style={{ paddingTop: 8 }}>
+          <PoolLocationBar
+            origin={origin}
+            gps={deviceLocation}
+            radiusKm={radiusKm}
+            sort={sort}
+            onOriginChange={(next) => setPrefs((prev) => ({ ...prev, origin: next }))}
+            onRadiusChange={(next) => setPrefs((prev) => ({ ...prev, radiusKm: next }))}
+            onSortChange={(next) => setPrefs((prev) => ({ ...prev, sort: next }))}
+          />
+        </View>
+      </FilterSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
-  header: { gap: 12, paddingBottom: 12 },
-  openBatch: {
+  safe: { flex: 1, backgroundColor: shell.white },
+  list: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 24 },
+  header: { paddingBottom: 4 },
+  screenHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 15,
+  },
+  screenTitle: { color: shell.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.7 },
+  screenSub: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  receiving: { borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6 },
+  receivingOn: { backgroundColor: shell.greenSoft },
+  receivingOff: { backgroundColor: shell.redSoft },
+  receivingText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+  receivingTextOn: { color: shell.greenDark },
+  receivingTextOff: { color: shell.red },
+  areaCard: {
+    backgroundColor: shell.white,
+    borderWidth: 1,
+    borderColor: shell.line,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  areaKicker: { color: shell.muted, fontSize: 9, letterSpacing: 0.6 },
+  areaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 12,
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 4,
   },
-  openIcon: {
-    width: 36,
-    height: 36,
+  areaLabel: { flex: 1, color: shell.ink, fontSize: 11, fontWeight: '700' },
+  textButton: { color: shell.greenDark, fontSize: 11, fontWeight: '700' },
+  searchLine: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  search: {
+    flex: 1,
+    height: 39,
+    borderRadius: 10,
+    backgroundColor: '#f7f9f8',
+    borderWidth: 1,
+    borderColor: shell.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  searchGlyph: { color: '#82908a', fontSize: 14 },
+  searchInput: { flex: 1, color: shell.ink, fontSize: 10, paddingVertical: 0 },
+  filterBtn: {
+    height: 39,
+    borderWidth: 1,
+    borderColor: shell.line,
+    backgroundColor: shell.white,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  filterText: { color: '#34443d', fontSize: 10, fontWeight: '700' },
+  filterCount: {
+    width: 16,
+    height: 16,
     borderRadius: 8,
-    backgroundColor: colors.secondary,
+    backgroundColor: shell.greenSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  openTitle: { color: colors.text, fontSize: 14, fontWeight: '500' },
-  openSub: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  tags: { gap: 8, paddingRight: 8 },
-  tag: {
+  filterCountText: { color: shell.greenDark, fontSize: 9, fontWeight: '800' },
+  appliedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  applied: { backgroundColor: '#eff7f3', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 5 },
+  appliedText: { color: '#386655', fontSize: 9, fontWeight: '700' },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 8,
+  },
+  metaText: { flex: 1, color: shell.muted, fontSize: 9 },
+  openBatch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(28,35,38,0.8)',
-    backgroundColor: 'rgba(28,35,38,0.4)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderColor: '#d5ebe0',
+    backgroundColor: '#f0f8f4',
+    borderRadius: 13,
+    padding: 12,
+    marginBottom: 9,
   },
-  tagOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tagText: { color: colors.text, fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
-  tagTextOn: { color: colors.primaryFg },
-  count: {
-    backgroundColor: 'rgba(11,15,16,0.6)',
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  countOn: { backgroundColor: 'rgba(11,15,16,0.2)' },
-  countText: { color: colors.muted, fontSize: 9, fontWeight: '600' },
-  countTextOn: { color: colors.primaryFg },
-  resultTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  resultSub: { color: colors.muted, fontSize: 11, marginTop: 2 },
+  openTitle: { color: shell.greenDark, fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  openSub: { color: shell.muted, fontSize: 9, marginTop: 4 },
+  chev: { color: '#98a39e', fontSize: 18 },
 });

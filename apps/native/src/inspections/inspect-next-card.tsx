@@ -18,7 +18,7 @@ import {
   type GeoPoint,
 } from '@/src/lib/travel';
 import type { InspectionJob } from '@/src/lib/types';
-import { colors, typeAccent } from '@/src/theme';
+import { shell } from '@/src/theme';
 
 export function InspectNextCard({
   job,
@@ -34,7 +34,12 @@ export function InspectNextCard({
   const { getDraft } = useInspections();
   const { selfManaged } = useAccount();
   const draft = getDraft(job.id);
-  const visual = typeAccent[job.type];
+  const tag =
+    job.type === 'outgoing'
+      ? { text: shell.amber, bg: shell.amberSoft }
+      : job.type === 'ingoing' || job.type === 'open'
+        ? { text: shell.blue, bg: shell.blueSoft }
+        : { text: shell.greenDark, bg: shell.greenSoft };
   const { street, locality } = propertyAddressLines(job);
   const action = jobPrimaryAction(job, jobInspectionStarted(job, draft), selfManaged);
   const typeLabel = isCoreInspectionType(job.type)
@@ -57,29 +62,29 @@ export function InspectNextCard({
           <Text style={styles.today}>Today</Text>
         </View>
         <View style={styles.body}>
-          <View style={[styles.badge, { backgroundColor: visual.badgeBg }]}>
-            <Text style={styles.badgeText}>{typeLabel}</Text>
+          <View style={[styles.badge, { backgroundColor: tag.bg }]}>
+            <Text style={[styles.badgeText, { color: tag.text }]}>{typeLabel}</Text>
           </View>
           <Text style={styles.street}>{street}</Text>
           {locality ? <Text style={styles.locality}>{locality}</Text> : null}
           <View style={styles.metaRow}>
             <View style={styles.metaItem}>
-              <Ionicons name="time-outline" size={12} color={colors.muted} />
+              <Ionicons name="time-outline" size={12} color={shell.muted} />
               <Text style={styles.meta}>{formatInspectDuration(job.estimatedHours)}</Text>
             </View>
             <View style={styles.metaItem}>
-              <Ionicons name="location-outline" size={12} color={colors.muted} />
+              <Ionicons name="location-outline" size={12} color={shell.muted} />
               <Text style={styles.meta}>{travel ? formatDistanceKm(travel.distanceKm) : '—'}</Text>
             </View>
             {travel ? (
               <View style={styles.metaItem}>
-                <Ionicons name="car-outline" size={12} color={colors.muted} />
+                <Ionicons name="car-outline" size={12} color={shell.muted} />
                 <Text style={styles.meta}>{travel.travelMinutes} min</Text>
               </View>
             ) : null}
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.muted} style={{ marginTop: 4 }} />
+        <Ionicons name="chevron-forward" size={20} color={shell.muted} style={{ marginTop: 4 }} />
       </Pressable>
       <View style={styles.ctaWrap}>
         <Pressable
@@ -90,7 +95,7 @@ export function InspectNextCard({
           style={[styles.cta, action.disabled && styles.ctaDisabled]}
         >
           {action.disabled || action.label === 'Re-Open' ? null : (
-            <Ionicons name="play" size={16} color={colors.primaryFg} />
+            <Ionicons name="play" size={16} color="#fff" />
           )}
           <Text style={styles.ctaText}>{cta}</Text>
         </Pressable>
@@ -102,33 +107,33 @@ export function InspectNextCard({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    borderColor: '#d5ebe0',
+    backgroundColor: '#f0f8f4',
+    borderRadius: 13,
     overflow: 'hidden',
     marginBottom: 12,
   },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, paddingBottom: 12 },
   kicker: {
-    color: colors.primary,
+    color: shell.greenDark,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
-  time: { color: colors.primary, fontSize: 24, fontWeight: '700', marginTop: 4 },
-  today: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  time: { color: shell.ink, fontSize: 22, fontWeight: '800', marginTop: 4 },
+  today: { color: shell.muted, fontSize: 12, marginTop: 4 },
   body: { flex: 1, minWidth: 0 },
   badge: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeText: { color: '#fff', fontSize: 9, fontWeight: '700', letterSpacing: 0.4 },
-  street: { color: colors.text, fontSize: 14, fontWeight: '600', marginTop: 6 },
-  locality: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  badgeText: { fontSize: 8, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
+  street: { color: shell.ink, fontSize: 14, fontWeight: '700', marginTop: 6 },
+  locality: { color: shell.muted, fontSize: 12, marginTop: 2 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  meta: { color: colors.muted, fontSize: 11 },
+  meta: { color: shell.muted, fontSize: 11 },
   ctaWrap: { paddingHorizontal: 16, paddingBottom: 16 },
   cta: {
-    backgroundColor: colors.primary,
+    backgroundColor: shell.green,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
@@ -137,5 +142,5 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   ctaDisabled: { opacity: 0.45 },
-  ctaText: { color: colors.primaryFg, fontWeight: '700' },
+  ctaText: { color: '#fff', fontWeight: '700' },
 });

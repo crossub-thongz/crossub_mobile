@@ -1,47 +1,60 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/src/account/account-context';
 import { useInspections } from '@/src/inspections/inspections-context';
 import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
-import { colors } from '@/src/theme';
-import { useThumbReachLift } from '@/src/ui/use-scroll-end-padding';
+import { shell } from '@/src/theme';
 
-const TAB_BAR_HEIGHT = 49;
+const TAB_BAR_HEIGHT = 62;
 
 export default function TabsLayout() {
-  const { pool, todaysJobs } = useInspections();
+  const { pool } = useInspections();
   const { accessLevel, selfManaged, registrationResolved } = useAccount();
   const showTribunal =
     registrationResolved && !selfManaged && inspectorLevelAllows(accessLevel, 'tribunal');
   const showPool = registrationResolved && !selfManaged;
   const insets = useSafeAreaInsets();
-  const thumbLift = useThumbReachLift();
-  const tabBarPadding = insets.bottom + thumbLift;
+  const tabBarPadding = insets.bottom;
 
   return (
+    <>
+    <StatusBar style="dark" />
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.background,
-          borderTopColor: colors.border,
+          backgroundColor: shell.white,
+          borderTopColor: shell.line,
           height: TAB_BAR_HEIGHT + tabBarPadding,
+          paddingTop: 3,
           paddingBottom: tabBarPadding,
         },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '500' },
+        tabBarActiveTintColor: shell.greenDark,
+        tabBarInactiveTintColor: '#87938e',
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text
+            style={{
+              color: typeof color === 'string' ? color : shell.greenDark,
+              fontSize: 9,
+              fontWeight: focused ? '800' : '600',
+            }}
+          >
+            {children}
+          </Text>
+        ),
         tabBarBadgeStyle: {
-          backgroundColor: colors.destructive,
+          backgroundColor: shell.green,
           color: '#fff',
-          fontSize: 9,
+          fontSize: 8,
           minWidth: 16,
           height: 16,
           lineHeight: 16,
         },
-        sceneStyle: { backgroundColor: colors.background },
+        sceneStyle: { backgroundColor: shell.white },
       }}
     >
       <Tabs.Screen
@@ -49,7 +62,7 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'grid' : 'grid-outline'} color={typeof color === 'string' ? color : colors.muted} size={20} />
+            <Ionicons name={focused ? 'home' : 'home-outline'} color={typeof color === 'string' ? color : '#87938e'} size={17} />
           ),
         }}
       />
@@ -57,21 +70,20 @@ export default function TabsLayout() {
         name="pool"
         options={{
           href: showPool ? undefined : null,
-          title: 'Pool',
+          title: 'Task Pool',
           tabBarBadge: pool.length > 0 ? pool.length : undefined,
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'briefcase' : 'briefcase-outline'} color={typeof color === 'string' ? color : colors.muted} size={20} />
+            <Ionicons name={focused ? 'grid' : 'grid-outline'} color={typeof color === 'string' ? color : '#87938e'} size={17} />
           ),
         }}
       />
       <Tabs.Screen
         name="inspect"
         options={{
-          title: 'Inspect',
-          tabBarAccessibilityLabel: 'Inspect',
-          tabBarBadge: todaysJobs.length > 0 ? todaysJobs.length : undefined,
+          title: 'Inspections',
+          tabBarAccessibilityLabel: 'Inspections',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} color={typeof color === 'string' ? color : colors.muted} size={20} />
+            <Ionicons name={focused ? 'reader' : 'reader-outline'} color={typeof color === 'string' ? color : '#87938e'} size={17} />
           ),
         }}
       />
@@ -81,23 +93,24 @@ export default function TabsLayout() {
           href: showTribunal ? undefined : null,
           title: 'Tribunal',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'scale' : 'scale-outline'} color={typeof color === 'string' ? color : colors.muted} size={20} />
+            <Ionicons name={focused ? 'scale' : 'scale-outline'} color={typeof color === 'string' ? color : '#87938e'} size={17} />
           ),
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
-          title: 'More',
+          title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'ellipsis-horizontal' : 'ellipsis-horizontal-outline'}
-              color={typeof color === 'string' ? color : colors.muted}
-              size={20}
+              name={focused ? 'person' : 'person-outline'}
+              color={typeof color === 'string' ? color : '#87938e'}
+              size={17}
             />
           ),
         }}
       />
     </Tabs>
+    </>
   );
 }
