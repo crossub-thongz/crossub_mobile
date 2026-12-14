@@ -1,31 +1,41 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useState, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/src/account/account-context';
 import { useLedger } from '@/src/account/ledger-context';
 import { useAuth } from '@/src/auth/auth-context';
+import { INSPECTOR_HOURLY_RATE_AUD } from '@/src/constants/inspection';
 import {
   REGISTRATION_STATUS_LABEL,
   type RegistrationStatusKey,
 } from '@/src/constants/inspector-registration';
 import { displayName, formatCurrency, formatDate, personInitials } from '@/src/lib/datetime';
-import { loadPoolLocationPrefs } from '@/src/lib/pool-location';
 import {
   earningsPath,
   helpPath,
-  notificationsPath,
+  notificationPreferencesPath,
   profilePath,
+  registerPath,
   settingsPath,
   weeklyAvailabilityPath,
 } from '@/src/lib/routes';
 import { openSingleton } from '@/src/lib/singleton-route';
-import { useOffline } from '@/src/offline/offline-context';
 import { shell } from '@/src/theme';
-import { AppHeader } from '@/src/ui/app-header';
+import { ShellBar } from '@/src/ui/app-header';
 
 type MenuIcon = ComponentProps<typeof Ionicons>['name'];
+
+function Detail({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return (
+    <View style={styles.detailRow}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailValue}>{value}</Text>
+    </View>
+  );
+}
 
 function statusLabel(status?: string | null): string | undefined {
   if (!status) return undefined;
@@ -66,11 +76,10 @@ export default function MoreScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const { registration, selfManaged, agencyName } = useAccount();
+  const { profile, registration, draft, accessLevel, tribunalQualified, selfManaged, agencyName } =
+    useAccount();
   const { weeklyEarnings, unclaimedEarnings } = useLedger();
-  const { pendingSync } = useOffline();
-  const [serviceArea, setServiceArea] = useState('Set your service area');
-  const name = user ? displayName(user) : 'Inspector';
+  const name = user ? displayName(user) : displayName(profile ?? {});
   const initials = personInitials({
     firstName: user?.firstName,
     lastName: user?.lastName,
@@ -84,21 +93,15 @@ export default function MoreScreen() {
       ? 'Inspector · Approved'
       : `Inspector · ${statusLabel(registration?.registrationStatus) ?? 'Profile'}`;
   const open = (href: string) => openSingleton(router, pathname, href);
-  const licenceLine = approved
-    ? 'Approved · details up to date'
-    : (statusLabel(registration?.registrationStatus) ?? 'Add your licence details');
-
-  useEffect(() => {
-    void loadPoolLocationPrefs().then((prefs) => {
-      const place = prefs.origin?.label ?? 'Current location';
-      const radius = prefs.radiusKm == null ? 'any distance' : `within ${prefs.radiusKm} km`;
-      setServiceArea(`${place} · ${radius}`);
-    });
-  }, []);
+  const email = registration?.email ?? profile?.email ?? user?.email;
+  const mobile = registration?.mobile ?? profile?.phone ?? draft?.mobile;
+  const accountLast4 = draft?.bankAccountNumber
+    ? draft.bankAccountNumber.slice(-4)
+    : registration?.bankAccountLast4;
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="workspace" title="Profile" tone="light" actions="bar" />
+      <ShellBar />
       <ScrollView contentContainerStyle={styles.inner}>
         <View style={styles.screenHead}>
           <View style={{ flex: 1 }}>
@@ -107,10 +110,11 @@ export default function MoreScreen() {
           </View>
           <Pressable
             onPress={() => open(settingsPath)}
-            accessibilityLabel="Profile settings"
-            style={styles.iconButton}
+            accessibilityLabel="Settings"
+            style={styles.settingsBtn}
           >
-            <Ionicons name="settings-outline" size={18} color="#62716b" />
+            <Ionicons name="settings-outline" size={16} color={shell.greenDark} />
+            <Text style={styles.settingsText}>Settings</Text>
           </Pressable>
         </View>
 
@@ -125,10 +129,48 @@ export default function MoreScreen() {
             <Text style={styles.role} numberOfLines={1}>
               {roleLine}
             </Text>
-            <Pressable onPress={() => open(profilePath)}>
-              <Text style={styles.link}>Personal details ›</Text>
-            </Pressable>
           </View>
+        </View>
+
+        <View style={styles.details}>
+          <Text style={styles.section}>Personal details</Text>
+          <Detail label="Email" value={email} />
+          <Detail label="Mobile" value={mobile} />
+          <Detail label="Date of birth" value={draft?.dateOfBirth ? formatDate(draft.dateOfBirth) : undefined} />
+          <Detail label="Address" value={draft?.residentialAddress} />
+          <Detail label="ABN" value={registration?.abn ?? draft?.abn} />
+          <Detail label="Access level" value={accessLevel ? `Level ${accessLevel}` : undefined} />
+          {registration ? (
+            <>
+              <Detail label="Licence type" value={registration.licenceType} />
+              <Detail label="Licence no." value={registration.licenceNumber} />
+              <Detail
+                label="Licence expiry"
+                value={registration.licenceExpiry ? formatDate(registration.licenceExpiry) : undefined}
+              />
+              <Detail
+                label="Service regions"
+                value={registration.serviceRegions.length ? registration.serviceRegions.join(', ') : undefined}
+              />
+              <Detail
+                label="Tribunal"
+                value={tribunalQualified ? 'Qualified' : 'Not marked as tribunal qualified'}
+              />
+            </>
+          ) : null}
+          {!selfManaged && registration ? (
+            <>
+              <Detail label="Account name" value={draft?.bankAccountName} />
+              <Detail label="BSB" value={draft?.bankBsb} />
+              <Detail label="Account" value={accountLast4 ? `••••${accountLast4}` : undefined} />
+              <Detail label="Labour rate" value={`$${INSPECTOR_HOURLY_RATE_AUD}/hour`} />
+            </>
+          ) : null}
+          {selfManaged ? null : (
+            <Pressable onPress={() => open(registerPath)} style={styles.update}>
+              <Text style={styles.link}>Update registration ›</Text>
+            </Pressable>
+          )}
         </View>
 
         {selfManaged ? (
@@ -163,8 +205,8 @@ export default function MoreScreen() {
             <MenuRow
               icon="notifications-outline"
               title="Notifications"
-              subtitle="Push and email preferences"
-              onPress={() => open(notificationsPath)}
+              subtitle="Notification preferences"
+              onPress={() => open(notificationPreferencesPath)}
             />
             <MenuRow
               icon="help-circle-outline"
@@ -183,18 +225,6 @@ export default function MoreScreen() {
               onPress={() => open(weeklyAvailabilityPath)}
             />
             <MenuRow
-              icon="location-outline"
-              title="Service area"
-              subtitle={serviceArea}
-              onPress={() => open('/pool')}
-            />
-            <MenuRow
-              icon="reader-outline"
-              title="Licences & registration"
-              subtitle={licenceLine}
-              onPress={() => open(profilePath)}
-            />
-            <MenuRow
               icon="cash-outline"
               title="Payments"
               subtitle="History and payout details"
@@ -204,12 +234,8 @@ export default function MoreScreen() {
             <MenuRow
               icon="notifications-outline"
               title="Notifications"
-              subtitle={
-                pendingSync > 0
-                  ? `${pendingSync} change${pendingSync === 1 ? '' : 's'} waiting to sync`
-                  : 'Push and email preferences'
-              }
-              onPress={() => open(notificationsPath)}
+              subtitle="Notification preferences"
+              onPress={() => open(notificationPreferencesPath)}
             />
             <MenuRow
               icon="help-circle-outline"
@@ -252,9 +278,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 15,
   },
-  screenTitle: { color: shell.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.7 },
-  screenSub: { color: shell.muted, fontSize: 11, marginTop: 4 },
-  iconButton: { padding: 4 },
+  screenTitle: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+  screenSub: { color: shell.muted, fontSize: 14, marginTop: 6 },
+  settingsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: shell.line,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  settingsText: { color: shell.greenDark, fontSize: 14, fontWeight: '700' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 14 },
   avatar: {
     width: 48,
@@ -265,9 +301,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   initials: { color: shell.greenDark, fontSize: 16, fontWeight: '800' },
-  name: { color: shell.ink, fontSize: 15, fontWeight: '800' },
-  role: { color: shell.muted, fontSize: 9, lineHeight: 14, marginTop: 3 },
-  link: { color: shell.greenDark, fontSize: 11, fontWeight: '700', paddingVertical: 5 },
+  name: { color: shell.ink, fontSize: 18, fontWeight: '800' },
+  role: { color: shell.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
+  link: { color: shell.greenDark, fontSize: 14, fontWeight: '700', paddingVertical: 5 },
+  details: {
+    borderWidth: 1,
+    borderColor: shell.line,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    gap: 8,
+  },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  detailLabel: { color: shell.muted, fontSize: 14 },
+  detailValue: { color: shell.ink, fontSize: 14, fontWeight: '600', flex: 1, textAlign: 'right' },
+  update: { alignSelf: 'flex-start' },
   summary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,11 +328,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   summaryCol: { flex: 1 },
-  kicker: { color: shell.muted, fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
+  kicker: { color: shell.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 },
   summaryValue: { color: shell.ink, fontSize: 21, fontWeight: '800', marginTop: 4 },
   unclaimed: { color: shell.amber, fontSize: 13, fontWeight: '800', marginTop: 6 },
   agency: { color: shell.ink, fontSize: 15, fontWeight: '700', marginTop: 4 },
-  section: { color: shell.ink, fontSize: 13, fontWeight: '700', marginTop: 16, marginBottom: 9 },
+  section: { color: shell.ink, fontSize: 18, fontWeight: '800', marginTop: 8, marginBottom: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,8 +352,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowTitle: { color: shell.ink, fontSize: 11, fontWeight: '700', marginBottom: 3 },
-  rowSub: { color: shell.muted, fontSize: 9, lineHeight: 14 },
+  rowTitle: { color: shell.ink, fontSize: 15, fontWeight: '700', marginBottom: 3 },
+  rowSub: { color: shell.muted, fontSize: 13, lineHeight: 18 },
   chev: { color: '#98a39e', fontSize: 18 },
   signOut: {
     flexDirection: 'row',
@@ -320,5 +368,5 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   signOutText: { color: shell.red, fontWeight: '700' },
-  member: { color: shell.muted, fontSize: 11, textAlign: 'center', marginTop: 12 },
+  member: { color: shell.muted, fontSize: 13, textAlign: 'center', marginTop: 12 },
 });

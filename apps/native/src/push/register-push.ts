@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { registerDeviceToken, unregisterDeviceToken } from '@/src/api/me';
 
 const TOKEN_KEY = 'csb_push_token';
+const PUSH_PREF_KEY = 'csb_push_enabled';
 
 type NotificationsModule = typeof import('expo-notifications');
 
@@ -46,6 +47,21 @@ function easProjectId(): string | undefined {
     (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas
       ?.projectId
   );
+}
+
+/** Device preference. Missing value means push stays on. */
+export async function pushAlertsEnabled(): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(PUSH_PREF_KEY)) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export async function setPushAlertsEnabled(on: boolean): Promise<void> {
+  await SecureStore.setItemAsync(PUSH_PREF_KEY, on ? '1' : '0');
+  if (on) await registerInspectorPush();
+  else await unregisterInspectorPush();
 }
 
 export async function registerInspectorPush(): Promise<void> {

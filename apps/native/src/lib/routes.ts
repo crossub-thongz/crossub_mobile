@@ -15,6 +15,7 @@ export const jobInspect = (id: string, _type: InspectionType) =>
   `/jobs/${id}?tab=start` as const;
 export const messagesPath = '/messages' as const;
 export const notificationsPath = '/notifications' as const;
+export const notificationPreferencesPath = '/notification-preferences' as const;
 export const messageDetail = (id: string) => `/messages/${id}` as const;
 export const openBatchPath = '/open-batch' as const;
 export const profilePath = '/profile' as const;

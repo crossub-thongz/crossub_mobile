@@ -20,6 +20,7 @@ import { useSelfManagedRedirect } from '@/src/account/use-self-managed-redirect'
 import { setPoolScreenFocused, useInspections } from '@/src/inspections/inspections-context';
 import {
   CORE_INSPECTION_TYPES,
+  INSPECTION_PAY_LABEL,
   INSPECTION_TYPE_LABEL,
   type CoreInspectionType,
 } from '@/src/constants/inspection';
@@ -33,8 +34,8 @@ import {
 import { jobDetail, openBatchPath } from '@/src/lib/routes';
 import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
 import { computeTravelEstimate, jobDestination } from '@/src/lib/travel';
-import { shell } from '@/src/theme';
-import { AppHeader } from '@/src/ui/app-header';
+import { inspectionTypeTone, shell } from '@/src/theme';
+import { ShellBar } from '@/src/ui/app-header';
 import { EmptyState } from '@/src/ui/empty-state';
 
 type PoolFilter = 'all' | CoreInspectionType;
@@ -254,7 +255,7 @@ export default function PoolScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="workspace" title="Task Pool" tone="light" actions="bar" />
+      <ShellBar />
       <FlatList
         data={receivingJobs ? visible : []}
         keyExtractor={(item) => item.id}
@@ -317,6 +318,29 @@ export default function PoolScreen() {
                 ) : null}
               </Pressable>
             </View>
+            <View style={styles.typeRow}>
+              {CORE_INSPECTION_TYPES.map((type) => {
+                const tone = inspectionTypeTone[type];
+                const selected = typeFilter === type;
+                return (
+                  <Pressable
+                    key={type}
+                    onPress={() => setTypeFilter(selected ? 'all' : type)}
+                    style={[
+                      styles.typeChip,
+                      {
+                        borderColor: tone.text,
+                        backgroundColor: selected ? tone.bg : shell.white,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.typeChipText, { color: tone.text }]}>
+                      {INSPECTION_PAY_LABEL[type]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             {filterCount > 0 ? (
               <View style={styles.appliedRow}>
                 <View style={styles.applied}>
@@ -376,8 +400,9 @@ export default function PoolScreen() {
           {tags.map((tag) => (
             <FilterOption
               key={tag.id}
-              label={tag.id === 'all' ? 'All' : tag.label}
+              label={tag.id === 'all' ? 'All' : INSPECTION_PAY_LABEL[tag.id]}
               active={typeFilter === tag.id}
+              tone={tag.id === 'all' ? undefined : inspectionTypeTone[tag.id]}
               onPress={() => setTypeFilter(tag.id)}
             />
           ))}
@@ -409,12 +434,12 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 15,
   },
-  screenTitle: { color: shell.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.7 },
-  screenSub: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  screenTitle: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+  screenSub: { color: shell.muted, fontSize: 14, marginTop: 6 },
   receiving: { borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6 },
   receivingOn: { backgroundColor: shell.greenSoft },
   receivingOff: { backgroundColor: shell.redSoft },
-  receivingText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+  receivingText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.4 },
   receivingTextOn: { color: shell.greenDark },
   receivingTextOff: { color: shell.red },
   areaCard: {
@@ -426,7 +451,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 10,
   },
-  areaKicker: { color: shell.muted, fontSize: 9, letterSpacing: 0.6 },
+  areaKicker: { color: shell.muted, fontSize: 12, letterSpacing: 0.6 },
   areaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,8 +459,8 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
-  areaLabel: { flex: 1, color: shell.ink, fontSize: 11, fontWeight: '700' },
-  textButton: { color: shell.greenDark, fontSize: 11, fontWeight: '700' },
+  areaLabel: { flex: 1, color: shell.ink, fontSize: 15, fontWeight: '700' },
+  textButton: { color: shell.greenDark, fontSize: 14, fontWeight: '700' },
   searchLine: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   search: {
     flex: 1,
@@ -450,7 +475,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   searchGlyph: { color: '#82908a', fontSize: 14 },
-  searchInput: { flex: 1, color: shell.ink, fontSize: 10, paddingVertical: 0 },
+  searchInput: { flex: 1, color: shell.ink, fontSize: 15, paddingVertical: 0 },
   filterBtn: {
     height: 39,
     borderWidth: 1,
@@ -462,7 +487,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  filterText: { color: '#34443d', fontSize: 10, fontWeight: '700' },
+  filterText: { color: '#34443d', fontSize: 14, fontWeight: '700' },
+  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  typeChip: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  typeChipText: { fontSize: 13, fontWeight: '800' },
   filterCount: {
     width: 16,
     height: 16,
@@ -479,7 +512,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   applied: { backgroundColor: '#eff7f3', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 5 },
-  appliedText: { color: '#386655', fontSize: 9, fontWeight: '700' },
+  appliedText: { color: '#386655', fontSize: 13, fontWeight: '700' },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -487,7 +520,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
-  metaText: { flex: 1, color: shell.muted, fontSize: 9 },
+  metaText: { flex: 1, color: shell.muted, fontSize: 13 },
   openBatch: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -499,7 +532,7 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 9,
   },
-  openTitle: { color: shell.greenDark, fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
-  openSub: { color: shell.muted, fontSize: 9, marginTop: 4 },
+  openTitle: { color: shell.greenDark, fontSize: 13, fontWeight: '800', letterSpacing: 0.4 },
+  openSub: { color: shell.muted, fontSize: 13, marginTop: 4 },
   chev: { color: '#98a39e', fontSize: 18 },
 });

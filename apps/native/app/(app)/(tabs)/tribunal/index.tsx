@@ -18,7 +18,7 @@ import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
 import { tribunalDetailPath } from '@/src/lib/routes';
 import { toTribunalHearing, type TribunalHearing } from '@/src/lib/tribunal';
 import { shell } from '@/src/theme';
-import { AppHeader } from '@/src/ui/app-header';
+import { ShellBar } from '@/src/ui/app-header';
 import { EmptyState } from '@/src/ui/empty-state';
 
 export default function TribunalListScreen() {
@@ -63,7 +63,7 @@ export default function TribunalListScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="workspace" title="Tribunal" tone="light" actions="bar" />
+      <ShellBar />
       <ScrollView
         contentContainerStyle={styles.inner}
         refreshControl={
@@ -76,11 +76,14 @@ export default function TribunalListScreen() {
           />
         }
       >
+        <Text style={styles.title}>Tribunal</Text>
+        <Text style={styles.sub}>Hearings assigned to you</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading && hearings.length === 0 ? (
           <ActivityIndicator color={shell.green} style={{ marginTop: 32 }} />
         ) : hearings.length === 0 ? (
           <EmptyState
+            tone="light"
             icon="scale-outline"
             title="No hearings assigned"
             description="Tribunal hearings and evidence packages assigned to you will appear here."
@@ -115,9 +118,11 @@ export default function TribunalListScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: shell.bg },
-  inner: { padding: 16, paddingBottom: 40, gap: 10 },
-  error: { color: shell.red, fontSize: 12 },
+  safe: { flex: 1, backgroundColor: shell.white },
+  inner: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 40, gap: 10 },
+  title: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+  sub: { color: shell.muted, fontSize: 14, marginTop: -4, marginBottom: 8 },
+  error: { color: shell.red, fontSize: 14 },
   card: {
     borderWidth: 1,
     borderColor: shell.line,
@@ -127,10 +132,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  type: { color: shell.red, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  status: { color: shell.amber, fontSize: 10, fontWeight: '700' },
+  type: { color: shell.red, fontSize: 13, fontWeight: '800', textTransform: 'uppercase' },
+  status: { color: shell.amber, fontSize: 13, fontWeight: '700' },
   statusDone: { color: shell.greenDark },
-  address: { color: shell.ink, fontSize: 15, fontWeight: '700' },
-  summary: { color: shell.muted, fontSize: 12, lineHeight: 17 },
-  meta: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  address: { color: shell.ink, fontSize: 16, fontWeight: '800' },
+  summary: { color: shell.muted, fontSize: 14, lineHeight: 20 },
+  meta: { color: shell.muted, fontSize: 13, marginTop: 4 },
 });

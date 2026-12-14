@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { useAuth } from '@/src/auth/auth-context';
 import { useInbox } from '@/src/inbox/inbox-context';
 import { toNativeHref } from '@/src/lib/inbox';
-import { deviceNotifications, registerInspectorPush } from '@/src/push/register-push';
+import { deviceNotifications, pushAlertsEnabled, registerInspectorPush } from '@/src/push/register-push';
 
 function hrefFromNotificationData(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null;
@@ -21,7 +21,11 @@ export function InspectorPushBridge() {
 
   useEffect(() => {
     if (status !== 'authed' || Platform.OS === 'web') return;
-    void registerInspectorPush().catch(() => undefined);
+    void pushAlertsEnabled()
+      .then((enabled) => {
+        if (enabled) return registerInspectorPush();
+      })
+      .catch(() => undefined);
   }, [status]);
 
   useEffect(() => {
@@ -45,7 +49,11 @@ export function InspectorPushBridge() {
     if (!deviceNotifications() || Platform.OS === 'web') return;
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active' && status === 'authed') {
-        void registerInspectorPush().catch(() => undefined);
+        void pushAlertsEnabled()
+          .then((enabled) => {
+            if (enabled) return registerInspectorPush();
+          })
+          .catch(() => undefined);
       }
     });
     return () => sub.remove();

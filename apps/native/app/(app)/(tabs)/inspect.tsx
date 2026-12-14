@@ -19,8 +19,8 @@ import { InspectJobRow } from '@/src/inspections/inspect-job-row';
 import { useInspections } from '@/src/inspections/inspections-context';
 import { jobDetail } from '@/src/lib/routes';
 import type { InspectionJob } from '@/src/lib/types';
-import { shell } from '@/src/theme';
-import { AppHeader } from '@/src/ui/app-header';
+import { inspectionTypeTone, shell } from '@/src/theme';
+import { ShellBar } from '@/src/ui/app-header';
 import { AppTextInput } from '@/src/ui/app-text-input';
 import { EmptyState } from '@/src/ui/empty-state';
 import { FilterOption, FilterSection, FilterSheet } from '@/src/ui/filter-sheet';
@@ -98,7 +98,7 @@ export default function InspectScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="workspace" title="Inspections" tone="light" actions="bar" />
+      <ShellBar />
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
@@ -236,6 +236,7 @@ export default function InspectScreen() {
               key={type}
               label={INSPECTION_TYPE_LABEL[type]}
               active={typeFilter === type}
+              tone={inspectionTypeTone[type]}
               onPress={() => setTypeFilter(type)}
             />
           ))}
@@ -259,8 +260,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: shell.white },
   list: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 24, flexGrow: 1 },
   screenHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 4 },
-  title: { color: shell.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.7 },
-  sub: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  title: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
+  sub: { color: shell.muted, fontSize: 14, marginTop: 6 },
   iconButton: { padding: 4 },
   iconGlyph: { color: '#62716b', fontSize: 17 },
   segment: {
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
   },
-  segmentText: { color: shell.muted, fontSize: 10, fontWeight: '600' },
+  segmentText: { color: shell.muted, fontSize: 14, fontWeight: '600' },
   segmentTextOn: { color: shell.greenDark, fontWeight: '800' },
   searchLine: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   search: {
@@ -296,7 +297,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   searchGlyph: { color: '#82908a', fontSize: 14 },
-  searchInput: { flex: 1, color: shell.ink, fontSize: 10, paddingVertical: 0 },
+  searchInput: { flex: 1, color: shell.ink, fontSize: 15, paddingVertical: 0 },
   filterBtn: {
     height: 39,
     borderWidth: 1,
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  filterText: { color: '#34443d', fontSize: 10, fontWeight: '700' },
+  filterText: { color: '#34443d', fontSize: 14, fontWeight: '700' },
   filterCount: {
     width: 16,
     height: 16,
@@ -325,9 +326,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   applied: { backgroundColor: '#eff7f3', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 5 },
-  appliedText: { color: '#386655', fontSize: 9, fontWeight: '700' },
-  textButton: { color: shell.greenDark, fontSize: 11, fontWeight: '700' },
-  countLine: { color: shell.muted, fontSize: 9, marginTop: 10, marginBottom: 10 },
+  appliedText: { color: '#386655', fontSize: 13, fontWeight: '700' },
+  textButton: { color: shell.greenDark, fontSize: 14, fontWeight: '700' },
+  countLine: { color: shell.muted, fontSize: 14, marginTop: 10, marginBottom: 10 },
   error: { color: shell.red, fontSize: 13, marginBottom: 8 },
-  note: { color: shell.muted, fontSize: 9, textAlign: 'center', paddingVertical: 6 },
+  note: { color: shell.muted, fontSize: 13, textAlign: 'center', paddingVertical: 6 },
 });

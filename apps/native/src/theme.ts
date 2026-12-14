@@ -19,21 +19,34 @@ export const shell = {
   datebox: '#f0f5f2',
 } as const;
 
+/** Same light shell as Home, used by every signed-in screen. */
 export const colors = {
-  background: '#0b0f10',
-  card: '#111617',
-  border: '#1c2326',
-  text: '#ffffff',
-  muted: '#6b7280',
-  primary: '#00d4a4',
-  primaryFg: '#0b0f10',
-  destructive: '#ef4444',
-  amber: '#fbbf24',
-  amberBg: 'rgba(245, 158, 11, 0.12)',
-  amberBorder: 'rgba(245, 158, 11, 0.3)',
-  blue: '#60a5fa',
-  red: '#f87171',
-  secondary: '#1c2326',
+  background: shell.white,
+  card: shell.white,
+  border: shell.line,
+  text: shell.ink,
+  muted: shell.muted,
+  primary: shell.green,
+  primaryFg: '#ffffff',
+  destructive: shell.red,
+  amber: shell.amber,
+  amberBg: shell.amberSoft,
+  amberBorder: '#f0d8b0',
+  blue: shell.blue,
+  red: shell.red,
+  secondary: shell.track,
+} as const;
+
+/**
+ * Admin inspection module swatches (Daniel Zhou): Entry blue, Final orange,
+ * Routine teal, Open purple.
+ */
+export const inspectionTypeTone = {
+  ingoing: { text: '#2563EB', bg: '#E8EEFC' },
+  outgoing: { text: '#EA580C', bg: '#FDE8DC' },
+  routine: { text: '#0891B2', bg: '#E6F6F9' },
+  open: { text: '#7C3AED', bg: '#F3EBFD' },
+  tribunal: { text: shell.red, bg: shell.redSoft },
 } as const;
 
 export const poolAccent = {

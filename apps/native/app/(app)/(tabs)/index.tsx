@@ -6,16 +6,13 @@ import { useAccount } from '@/src/account/account-context';
 import { useAuth } from '@/src/auth/auth-context';
 import { INSPECTION_PAY_LABEL } from '@/src/constants/inspection';
 import { useInspections } from '@/src/inspections/inspections-context';
-import { JobReminders } from '@/src/jobs/job-reminders';
 import { displayName, greetingForNow } from '@/src/lib/datetime';
 import { propertyAddressLines } from '@/src/lib/property-address';
 import { jobDetail, profilePath, weeklyAvailabilityPath } from '@/src/lib/routes';
 import type { InspectionJob } from '@/src/lib/types';
 import { PendingSyncBanner } from '@/src/offline/pending-sync-banner';
-import { shell } from '@/src/theme';
-import { AppHeader } from '@/src/ui/app-header';
-
-const brandMark = require('@/assets/images/brand-mark.png');
+import { inspectionTypeTone, shell } from '@/src/theme';
+import { ShellBar } from '@/src/ui/app-header';
 
 function timeParts(iso?: string | null): { clock: string; period: string } {
   const when = iso ? new Date(iso) : new Date(NaN);
@@ -48,6 +45,7 @@ function ScheduleCard({
   const time = timeParts(job.scheduledTime || job.scheduledDate);
   const duration = durationLine(job.durationLabel);
   const type = `${INSPECTION_PAY_LABEL[job.type]} inspection`;
+  const typeColor = inspectionTypeTone[job.type].text;
   return (
     <View style={styles.card}>
       <Pressable onPress={onOpen} style={styles.cardTop}>
@@ -58,7 +56,7 @@ function ScheduleCard({
           {time.period ? <Text style={styles.timePeriod}>{time.period}</Text> : null}
         </View>
         <View style={styles.cardBody}>
-          <Text style={styles.type}>{type}</Text>
+          <Text style={[styles.type, { color: typeColor }]}>{type}</Text>
           <Text style={styles.street} numberOfLines={2}>
             {street}
           </Text>
@@ -100,7 +98,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.safe}>
-      <AppHeader variant="workspace" tone="light" actions="bar" mark={brandMark} />
+      <ShellBar />
       <ScrollView
         contentContainerStyle={styles.inner}
         refreshControl={
@@ -115,7 +113,6 @@ export default function HomeScreen() {
       >
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <PendingSyncBanner />
-        <JobReminders />
 
         <Text style={styles.greeting} numberOfLines={2}>
           {greetingForNow()}, {first}
@@ -210,7 +207,7 @@ const styles = StyleSheet.create({
   timeClock: { color: shell.ink, fontSize: 20, fontWeight: '800' },
   timePeriod: { color: shell.muted, fontSize: 11, fontWeight: '700', marginTop: 2 },
   cardBody: { flex: 1, minWidth: 0 },
-  type: { color: shell.greenDark, fontSize: 13, fontWeight: '700' },
+  type: { fontSize: 13, fontWeight: '700' },
   street: { color: shell.ink, fontSize: 16, fontWeight: '800', marginTop: 4 },
   locality: { color: shell.muted, fontSize: 13, marginTop: 2 },
   duration: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },

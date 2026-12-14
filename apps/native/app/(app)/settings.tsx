@@ -4,7 +4,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { WeeklyTimetableCard } from '@/src/account/weekly-timetable-card';
 import { changePasswordPath } from '@/src/lib/routes';
 import { useOffline } from '@/src/offline/offline-context';
-import { colors } from '@/src/theme';
+import { colors, shell } from '@/src/theme';
 import { AppHeader } from '@/src/ui/app-header';
 import { useScrollEndPadding } from '@/src/ui/use-scroll-end-padding';
 
@@ -89,7 +89,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: shell.white },
   inner: { padding: 16, gap: 12 },
   card: {
     borderWidth: 1,
@@ -99,8 +99,8 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
-  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  body: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  title: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  body: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   outline: {
     borderWidth: 1,
     borderColor: colors.border,

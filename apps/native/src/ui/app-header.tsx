@@ -30,6 +30,13 @@ import { colors, shell } from '@/src/theme';
 import { BackLabelButton } from '@/src/ui/back-label';
 import { MORE_NAV_SECTIONS, moreNavForLevel } from '@/src/ui/more-nav';
 
+const brandMark = require('@/assets/images/brand-mark.png');
+
+/** Home app bar: tenant mark, messages, and notifications. */
+export function ShellBar() {
+  return <AppHeader variant="workspace" tone="light" actions="bar" mark={brandMark} />;
+}
+
 export function AppHeader({
   variant = 'default',
   title,

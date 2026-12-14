@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { shell } from '@/src/theme';
+import { inspectionTypeTone, shell } from '@/src/theme';
+
+type Tone = (typeof inspectionTypeTone)[keyof typeof inspectionTypeTone];
 
 export function FilterSheet({
   visible,
@@ -19,9 +21,19 @@ export function FilterSheet({
   children: ReactNode;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.root}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close filters" />
+        <Pressable
+          style={styles.mask}
+          onPress={onClose}
+          accessibilityLabel="Close filters"
+        />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <Text style={styles.title}>{title}</Text>
@@ -62,20 +74,39 @@ export function FilterOption({
   label,
   active,
   onPress,
+  tone,
 }: {
   label: string;
   active?: boolean;
   onPress: () => void;
+  tone?: Tone;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.option, active && styles.optionOn]}>
-      <Text style={[styles.optionText, active && styles.optionTextOn]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.option,
+        tone ? { borderColor: tone.text } : null,
+        active && !tone ? styles.optionOn : null,
+        active && tone ? { backgroundColor: tone.bg, borderColor: tone.text } : null,
+      ]}
+    >
+      <Text
+        style={[
+          styles.optionText,
+          active && !tone ? styles.optionTextOn : null,
+          tone ? { color: tone.text, fontWeight: '800' } : null,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,28,0.33)' },
+  root: { flex: 1, justifyContent: 'flex-end' },
+  mask: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(23, 33, 30, 0.62)' },
   sheet: {
     maxHeight: '88%',
     backgroundColor: shell.white,
@@ -84,6 +115,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 17,
     paddingBottom: 21,
+    zIndex: 2,
   },
   handle: {
     width: 36,
@@ -93,13 +125,13 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 15,
   },
-  title: { color: shell.ink, fontSize: 17, fontWeight: '700' },
-  sub: { color: shell.muted, fontSize: 11, marginTop: 4 },
+  title: { color: shell.ink, fontSize: 18, fontWeight: '800' },
+  sub: { color: shell.muted, fontSize: 14, marginTop: 4 },
   scroll: { marginTop: 4, maxHeight: 420 },
   section: { borderTopWidth: 1, borderTopColor: shell.line, paddingVertical: 12 },
   sectionTitle: {
     color: shell.muted,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -115,7 +147,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   optionOn: { backgroundColor: shell.greenSoft, borderColor: '#bee6d5' },
-  optionText: { color: '#4c5b54', fontSize: 10, fontWeight: '600' },
+  optionText: { color: '#4c5b54', fontSize: 14, fontWeight: '600' },
   optionTextOn: { color: shell.greenDark, fontWeight: '800' },
   footer: { flexDirection: 'row', gap: 8, marginTop: 10 },
   secondary: {
@@ -128,7 +160,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryText: { color: '#33423c', fontSize: 12, fontWeight: '700' },
+  secondaryText: { color: '#33423c', fontSize: 15, fontWeight: '700' },
   primary: {
     flex: 1,
     backgroundColor: shell.green,
@@ -137,5 +169,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

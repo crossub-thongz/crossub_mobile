@@ -9,7 +9,7 @@ import { ReportDecisionAlerts } from '@/src/inbox/report-decision-alerts';
 import { InspectionsProvider } from '@/src/inspections/inspections-context';
 import { PoolUrgentAlerts } from '@/src/jobs/pool-urgent-alerts';
 import { InspectorPushBridge } from '@/src/push/push-bridge';
-import { colors } from '@/src/theme';
+import { shell } from '@/src/theme';
 
 export default function AppLayout() {
   return (
@@ -22,10 +22,11 @@ export default function AppLayout() {
               <Stack
                 screenOptions={{
                   headerShown: false,
-                  headerStyle: { backgroundColor: colors.background },
-                  headerTintColor: colors.text,
+                  animation: 'slide_from_right',
+                  headerStyle: { backgroundColor: shell.white },
+                  headerTintColor: shell.ink,
                   headerShadowVisible: false,
-                  contentStyle: { backgroundColor: colors.background },
+                  contentStyle: { backgroundColor: shell.white },
                 }}
               >
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -33,6 +34,7 @@ export default function AppLayout() {
                 <Stack.Screen name="jobs/[id]" options={{ headerShown: false }} />
                 <Stack.Screen name="messages" options={{ headerShown: false }} dangerouslySingular />
                 <Stack.Screen name="notifications" options={{ headerShown: false }} dangerouslySingular />
+                <Stack.Screen name="notification-preferences" options={{ headerShown: false }} dangerouslySingular />
                 <Stack.Screen name="open-batch" options={{ headerShown: false }} dangerouslySingular />
                 <Stack.Screen name="profile" options={{ headerShown: false }} dangerouslySingular />
                 <Stack.Screen name="register" options={{ headerShown: false }} dangerouslySingular />

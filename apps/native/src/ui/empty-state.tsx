@@ -7,7 +7,7 @@ export function EmptyState({
   icon,
   title,
   description,
-  tone = 'dark',
+  tone = 'light',
 }: {
   icon?: keyof typeof Ionicons.glyphMap;
   title: string;

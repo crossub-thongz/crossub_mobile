@@ -12,7 +12,7 @@ import {
   type GeoPoint,
 } from '@/src/lib/travel';
 import type { InspectionJob } from '@/src/lib/types';
-import { shell } from '@/src/theme';
+import { inspectionTypeTone, shell } from '@/src/theme';
 
 function clock(iso?: string | null): string {
   if (!iso) return '';
@@ -57,7 +57,19 @@ export const PoolJobCard = memo(function PoolJobCard({
   return (
     <View style={styles.card}>
       <View style={styles.top}>
-        <Text style={styles.tag}>{INSPECTION_PAY_LABEL[job.type]}</Text>
+        <View
+          style={[
+            styles.tag,
+            {
+              borderColor: inspectionTypeTone[job.type].text,
+              backgroundColor: inspectionTypeTone[job.type].bg,
+            },
+          ]}
+        >
+          <Text style={[styles.tagText, { color: inspectionTypeTone[job.type].text }]}>
+            {INSPECTION_PAY_LABEL[job.type]}
+          </Text>
+        </View>
         <Text style={styles.tiny}>{whenLine(job)}</Text>
       </View>
       <Text style={styles.street} numberOfLines={2}>
@@ -105,19 +117,14 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tag: {
-    color: shell.greenDark,
-    backgroundColor: shell.greenSoft,
-    fontSize: 8,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    borderWidth: 1,
     borderRadius: 6,
-    overflow: 'hidden',
     paddingHorizontal: 7,
     paddingVertical: 4,
   },
-  street: { color: shell.ink, fontSize: 13, fontWeight: '700', marginTop: 8 },
-  tiny: { color: shell.muted, fontSize: 9, lineHeight: 14, marginTop: 2 },
+  tagText: { fontSize: 12, fontWeight: '800' },
+  street: { color: shell.ink, fontSize: 16, fontWeight: '800', marginTop: 8 },
+  tiny: { color: shell.muted, fontSize: 13, lineHeight: 18, marginTop: 2 },
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -125,8 +132,8 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 8,
   },
-  fee: { color: '#9a5b11', fontSize: 13, fontWeight: '800' },
-  feeLabel: { color: shell.muted, fontSize: 9, fontWeight: '500' },
+  fee: { color: '#9a5b11', fontSize: 15, fontWeight: '800' },
+  feeLabel: { color: shell.muted, fontSize: 13, fontWeight: '500' },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -141,7 +148,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 9,
   },
-  detailsText: { color: '#33423c', fontSize: 10, fontWeight: '700' },
+  detailsText: { color: '#33423c', fontSize: 15, fontWeight: '700' },
   accept: {
     backgroundColor: shell.green,
     borderRadius: 9,
@@ -150,6 +157,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  acceptText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  acceptText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.55 },
 });

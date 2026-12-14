@@ -13,7 +13,7 @@ import {
 } from '@/src/lib/inspection-job-cta';
 import { propertyAddressLines } from '@/src/lib/property-address';
 import type { InspectionJob } from '@/src/lib/types';
-import { shell } from '@/src/theme';
+import { inspectionTypeTone, shell } from '@/src/theme';
 
 function clock(iso?: string | null): string {
   if (!iso) return '';
@@ -47,12 +47,6 @@ function completedWhen(job: InspectionJob): string {
   return `Completed · ${day}`;
 }
 
-function tagColors(job: InspectionJob, completed?: boolean) {
-  if (completed) return { text: shell.greenDark, bg: shell.greenSoft };
-  if (isOverdueInspection(job)) return { text: shell.red, bg: shell.redSoft };
-  return { text: shell.blue, bg: shell.blueSoft };
-}
-
 export const InspectJobRow = memo(function InspectJobRow({
   job,
   completed,
@@ -69,7 +63,7 @@ export const InspectJobRow = memo(function InspectJobRow({
   const draft = getDraft(job.id);
   const started = jobInspectionStarted(job, draft);
   const action = jobPrimaryAction(job, started, selfManaged);
-  const tag = tagColors(job, completed);
+  const tag = inspectionTypeTone[job.type];
   const { street, locality } = propertyAddressLines(job);
   const iso = job.scheduledTime || job.scheduledDate;
   const extra = completed
@@ -135,7 +129,7 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tag: {
-    fontSize: 8,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
@@ -144,8 +138,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 4,
   },
-  street: { color: shell.ink, fontSize: 13, fontWeight: '700', marginTop: 7, marginBottom: 4 },
-  tiny: { color: shell.muted, fontSize: 9, lineHeight: 14, flexShrink: 1 },
+  street: { color: shell.ink, fontSize: 16, fontWeight: '800', marginTop: 7, marginBottom: 4 },
+  tiny: { color: shell.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -164,6 +158,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#dce5e0',
   },
-  actionText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  actionText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   actionTextSecondary: { color: '#33423c' },
 });
