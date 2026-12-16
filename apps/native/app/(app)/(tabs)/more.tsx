@@ -101,13 +101,10 @@ export default function MoreScreen() {
 
   return (
     <View style={styles.safe}>
-      <ShellBar />
+      <ShellBar section={{ label: 'Profile', icon: 'person-outline' }} />
       <ScrollView contentContainerStyle={styles.inner}>
         <View style={styles.screenHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.screenTitle}>Profile</Text>
-            <Text style={styles.screenSub}>Account and preferences</Text>
-          </View>
+          <Text style={styles.screenSub}>Account and preferences</Text>
           <Pressable
             onPress={() => open(settingsPath)}
             accessibilityLabel="Settings"
@@ -271,15 +268,15 @@ export default function MoreScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: shell.white },
-  inner: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 32 },
+  inner: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32 },
   screenHead: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 15,
   },
-  screenTitle: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
-  screenSub: { color: shell.muted, fontSize: 14, marginTop: 6 },
+  screenSub: { flex: 1, color: shell.muted, fontSize: 14 },
   settingsBtn: {
     flexDirection: 'row',
     alignItems: 'center',

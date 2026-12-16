@@ -1,4 +1,5 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -15,11 +16,16 @@ export function AuthGate() {
     const path = segments.join('/');
     const inAuthGroup = path === '(auth)' || path.startsWith('(auth)/');
     const onMagicLink = path.startsWith('(auth)/login/');
+    const settled =
+      (status === 'authed' && (!inAuthGroup || onMagicLink)) ||
+      (status !== 'authed' && inAuthGroup);
     if (status !== 'authed' && !inAuthGroup) {
       router.replace('/login');
     } else if (status === 'authed' && inAuthGroup && !onMagicLink) {
       router.replace('/');
     }
+    if (!settled) return;
+    SplashScreen.hideAsync().catch(() => undefined);
   }, [status, segments, router]);
 
   return (

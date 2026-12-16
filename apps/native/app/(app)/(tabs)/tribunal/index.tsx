@@ -63,7 +63,7 @@ export default function TribunalListScreen() {
 
   return (
     <View style={styles.safe}>
-      <ShellBar />
+      <ShellBar section={{ label: 'Tribunal', icon: 'scale-outline' }} />
       <ScrollView
         contentContainerStyle={styles.inner}
         refreshControl={
@@ -76,7 +76,6 @@ export default function TribunalListScreen() {
           />
         }
       >
-        <Text style={styles.title}>Tribunal</Text>
         <Text style={styles.sub}>Hearings assigned to you</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading && hearings.length === 0 ? (
@@ -119,9 +118,8 @@ export default function TribunalListScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: shell.white },
-  inner: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 40, gap: 10 },
-  title: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
-  sub: { color: shell.muted, fontSize: 14, marginTop: -4, marginBottom: 8 },
+  inner: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 40, gap: 10 },
+  sub: { color: shell.muted, fontSize: 14, marginBottom: 8 },
   error: { color: shell.red, fontSize: 14 },
   card: {
     borderWidth: 1,

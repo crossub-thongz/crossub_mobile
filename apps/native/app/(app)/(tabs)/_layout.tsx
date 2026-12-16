@@ -12,7 +12,7 @@ import { useInspections } from '@/src/inspections/inspections-context';
 import { inspectorLevelAllows } from '@/src/lib/inspector-access-level';
 import { shell } from '@/src/theme';
 
-const TAB_BAR_HEIGHT = 62;
+const TAB_BAR_HEIGHT = 50;
 const PAGE_SPRING = { damping: 26, stiffness: 280, mass: 0.7, overshootClamping: true } as const;
 
 const LABEL: Record<string, string> = {
@@ -199,6 +199,7 @@ function PagerContent({
             <Pressable
               key={route.key}
               accessibilityRole="button"
+              accessibilityLabel={LABEL[route.name] ?? route.name}
               accessibilityState={{ selected: focused }}
               onPress={() => {
                 if (!focused) actions.navigate(route.name, route.params);
@@ -206,14 +207,13 @@ function PagerContent({
               style={styles.item}
             >
               <View>
-                <Ionicons name={iconName(route.name, focused)} color={color} size={17} />
+                <Ionicons name={iconName(route.name, focused)} color={color} size={22} />
                 {route.name === 'pool' && pool.length > 0 ? (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{pool.length > 9 ? '9+' : pool.length}</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={[styles.label, focused && styles.labelOn]}>{LABEL[route.name] ?? route.name}</Text>
             </Pressable>
           );
         })}
@@ -270,11 +270,8 @@ const styles = StyleSheet.create({
     backgroundColor: shell.white,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: shell.line,
-    paddingTop: 3,
   },
-  item: { flex: 1, alignItems: 'center', gap: 2 },
-  label: { color: '#87938e', fontSize: 9, fontWeight: '600' },
-  labelOn: { color: shell.greenDark, fontWeight: '800' },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: -4,

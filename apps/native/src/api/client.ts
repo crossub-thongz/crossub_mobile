@@ -6,6 +6,7 @@ import {
   clearSession,
   getAccessToken,
   getRefreshToken,
+  readRefreshToken,
   saveSession,
 } from '@/src/auth/session';
 import { parseAuthUser, type AuthUser } from '@/src/auth/types';
@@ -41,35 +42,48 @@ async function attachAccessToken(request: Request): Promise<Request> {
   return new Request(request, { headers });
 }
 
-let refreshInFlight: Promise<boolean> | null = null;
+export type RefreshOutcome = 'ok' | 'rejected' | 'unavailable';
 
-async function refreshSession(): Promise<boolean> {
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+/** `rejected` means the server refused the refresh token. Anything else keeps the saved login. */
+export async function tryRefreshSession(): Promise<RefreshOutcome> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
-      const refreshToken = await getRefreshToken();
-      if (!refreshToken) return false;
-      const res = await fetch(`${getV1BaseUrl()}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-      if (!res.ok) return false;
-      const body = (await res.json()) as {
-        accessToken?: string;
-        refreshToken?: string;
-        user?: unknown;
-      };
-      if (!body.accessToken || !body.refreshToken) return false;
-      await saveSession(
-        { accessToken: body.accessToken, refreshToken: body.refreshToken },
-        parseAuthUser(body.user),
-      );
-      return true;
+      const stored = await readRefreshToken();
+      if (stored.state === 'unavailable') return 'unavailable';
+      if (stored.state === 'empty') return 'rejected';
+      try {
+        const res = await fetch(`${getV1BaseUrl()}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: stored.value }),
+        });
+        if (res.status === 401 || res.status === 403) return 'rejected';
+        if (!res.ok) return 'unavailable';
+        const body = (await res.json()) as {
+          accessToken?: string;
+          refreshToken?: string;
+          user?: unknown;
+        };
+        if (!body.accessToken || !body.refreshToken) return 'unavailable';
+        await saveSession(
+          { accessToken: body.accessToken, refreshToken: body.refreshToken },
+          parseAuthUser(body.user),
+        );
+        return 'ok';
+      } catch {
+        return 'unavailable';
+      }
     })().finally(() => {
       refreshInFlight = null;
     });
   }
   return refreshInFlight;
+}
+
+async function refreshSession(): Promise<boolean> {
+  return (await tryRefreshSession()) === 'ok';
 }
 
 /**
@@ -103,7 +117,11 @@ export async function fetchWithBearer(
     const first = await attachAccessToken(original.clone());
     let res = await fetch(first);
     if (res.status !== 401 || isAuthUrl(first.url)) return res;
-    if (!(await refreshSession())) return res;
+    const refreshed = await tryRefreshSession();
+    if (refreshed === 'unavailable') {
+      throw new Error('Could not reach the server. Check your connection and try again.');
+    }
+    if (refreshed !== 'ok') return res;
     const retry = await attachAccessToken(original.clone());
     return await fetch(retry);
   } catch (err) {

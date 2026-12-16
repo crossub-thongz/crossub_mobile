@@ -98,7 +98,7 @@ export default function InspectScreen() {
 
   return (
     <View style={styles.safe}>
-      <ShellBar />
+      <ShellBar section={{ label: 'Inspections', icon: 'reader-outline' }} />
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
@@ -116,10 +116,7 @@ export default function InspectScreen() {
         ListHeaderComponent={
           <View>
             <View style={styles.screenHead}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>Inspections</Text>
-                <Text style={styles.sub}>Assigned and accepted work</Text>
-              </View>
+              <Text style={styles.sub}>Assigned and accepted work</Text>
               <Pressable
                 onPress={() => setFiltersOpen(true)}
                 style={styles.iconButton}
@@ -258,10 +255,9 @@ export default function InspectScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: shell.white },
-  list: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 24, flexGrow: 1 },
-  screenHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 4 },
-  title: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
-  sub: { color: shell.muted, fontSize: 14, marginTop: 6 },
+  list: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24, flexGrow: 1 },
+  screenHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  sub: { flex: 1, color: shell.muted, fontSize: 14 },
   iconButton: { padding: 4 },
   iconGlyph: { color: '#62716b', fontSize: 17 },
   segment: {

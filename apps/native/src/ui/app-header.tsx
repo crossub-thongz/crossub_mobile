@@ -32,9 +32,22 @@ import { MORE_NAV_SECTIONS, moreNavForLevel } from '@/src/ui/more-nav';
 
 const brandMark = require('@/assets/images/brand-mark.png');
 
-/** Home app bar: tenant mark, messages, and notifications. */
-export function ShellBar() {
-  return <AppHeader variant="workspace" tone="light" actions="bar" mark={brandMark} />;
+/** Home app bar: tenant mark, messages, and notifications. Other tabs put their name beside the icon. */
+export function ShellBar({
+  section,
+}: {
+  section?: { label: string; icon: keyof typeof Ionicons.glyphMap };
+} = {}) {
+  return (
+    <AppHeader
+      variant="workspace"
+      tone="light"
+      actions="bar"
+      mark={section ? undefined : brandMark}
+      title={section?.label}
+      leadingIcon={section?.icon}
+    />
+  );
 }
 
 export function AppHeader({
@@ -44,6 +57,7 @@ export function AppHeader({
   tone = 'dark',
   actions = 'full',
   mark,
+  leadingIcon,
 }: {
   variant?: 'default' | 'home' | 'workspace';
   title?: string;
@@ -53,6 +67,8 @@ export function AppHeader({
   actions?: 'full' | 'bar';
   /** Symbol only. Replaces the title when set. */
   mark?: ImageSourcePropType;
+  /** Section icon drawn beside `title` in the workspace bar. */
+  leadingIcon?: keyof typeof Ionicons.glyphMap;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -214,7 +230,14 @@ export function AppHeader({
         </View>
       ) : variant === 'workspace' ? (
         <View style={[styles.workspaceRow, light && styles.workspaceRowLight]}>
-          {mark ? (
+          {leadingIcon && title ? (
+            <View style={styles.sectionBrand}>
+              <Ionicons name={leadingIcon} size={20} color={light ? shell.greenDark : accent} />
+              <Text style={[styles.sectionLabel, light && { color: shell.ink }]} numberOfLines={1}>
+                {title}
+              </Text>
+            </View>
+          ) : mark ? (
             <Image source={mark} style={styles.mark} resizeMode="contain" accessibilityLabel="CROSSUB" />
           ) : backHref ? (
             <BackLabelButton onPress={() => router.push(backHref as never)} />
@@ -223,7 +246,7 @@ export function AppHeader({
               <Ionicons name={light ? 'home' : 'clipboard'} size={16} color={accent} />
             </View>
           )}
-          {mark ? (
+          {leadingIcon && title ? null : mark ? (
             <View style={{ flex: 1 }} />
           ) : (
           <Text
@@ -412,6 +435,20 @@ const styles = StyleSheet.create({
   workspaceTitleBar: { fontSize: 13, fontWeight: '700' },
   brandIconBar: { width: 31, height: 31, borderRadius: 10 },
   mark: { width: 32, height: 32 },
+  sectionBrand: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionLabel: {
+    flexShrink: 1,
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
   defaultRow: {
     height: 56,
     flexDirection: 'row',

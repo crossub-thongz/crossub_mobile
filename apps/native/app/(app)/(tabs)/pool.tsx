@@ -255,7 +255,7 @@ export default function PoolScreen() {
 
   return (
     <View style={styles.safe}>
-      <ShellBar />
+      <ShellBar section={{ label: 'Task Pool', icon: 'grid-outline' }} />
       <FlatList
         data={receivingJobs ? visible : []}
         keyExtractor={(item) => item.id}
@@ -272,10 +272,7 @@ export default function PoolScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.screenHead}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.screenTitle}>Task Pool</Text>
-                <Text style={styles.screenSub}>Available inspection jobs</Text>
-              </View>
+              <Text style={styles.screenSub}>Available inspection jobs</Text>
               <Pressable
                 onPress={toggleReceivingJobs}
                 style={[styles.receiving, receivingJobs ? styles.receivingOn : styles.receivingOff]}
@@ -425,17 +422,16 @@ export default function PoolScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: shell.white },
-  list: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 24 },
+  list: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24 },
   header: { paddingBottom: 4 },
   screenHead: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
     marginBottom: 15,
   },
-  screenTitle: { color: shell.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
-  screenSub: { color: shell.muted, fontSize: 14, marginTop: 6 },
+  screenSub: { flex: 1, color: shell.muted, fontSize: 14 },
   receiving: { borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6 },
   receivingOn: { backgroundColor: shell.greenSoft },
   receivingOff: { backgroundColor: shell.redSoft },

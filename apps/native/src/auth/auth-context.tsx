@@ -16,21 +16,18 @@ import {
   loginWithToken,
   logoutRemote,
   registerInspectorAccount,
+  tryRefreshSession,
 } from '@/src/api/client';
 import {
   clearSession,
-  getAccessToken,
-  getSessionStartedAt,
   loadStoredUser,
   markSessionStarted,
+  readAccessToken,
+  readRefreshToken,
   saveUser,
 } from '@/src/auth/session';
 import type { AuthUser } from '@/src/auth/types';
-import {
-  OFFLINE_FLUSH_TIMEOUT_MS,
-  SESSION_CHECK_MS,
-  SESSION_MAX_MS,
-} from '@/src/constants/auth';
+import { OFFLINE_FLUSH_TIMEOUT_MS } from '@/src/constants/auth';
 import { clearRegistrationDraft } from '@/src/account/registration-draft';
 import { wipeLocalInspectorData } from '@/src/offline/db';
 import { flushOfflineWork } from '@/src/offline/sync';
@@ -125,82 +122,158 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const checkSessionExpiry = useCallback(async () => {
-    if (loggingOutRef.current) return;
-    const started = await getSessionStartedAt();
-    if (!started) {
-      await markSessionStarted();
-      return;
-    }
-    if (Date.now() - started < SESSION_MAX_MS) return;
-    await finishLogout();
-  }, [finishLogout]);
-
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const access = await getAccessToken();
-      if (!access) {
-        const stored = await loadStoredUser();
-        await clearSession();
-        await dropLocalInspectorData(stored?.email);
-        if (!cancelled) {
-          setUser(null);
-          setStatus('guest');
-        }
-        return;
-      }
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      });
 
-      try {
-        const live = await fetchCurrentUser();
-        if (cancelled) return;
-        await saveUser(live);
-        if (!(await getSessionStartedAt())) await markSessionStarted();
-        setUser(live);
-        setStatus('authed');
-        void flushLocalWork();
-        void checkSessionExpiry();
-      } catch (err) {
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : '';
-        const expired = /401|expired|sign in again/i.test(message);
+    const keepStored = (stored: AuthUser | null) => {
+      if (!stored || cancelled) return false;
+      setUser(stored);
+      setStatus('authed');
+      void flushLocalWork();
+      return true;
+    };
+
+    (async () => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const access = await readAccessToken();
+        const refresh = await readRefreshToken();
         const stored = await loadStoredUser();
-        const stillHasToken = Boolean(await getAccessToken());
-        if (!expired && stillHasToken && stored) {
-          if (!(await getSessionStartedAt())) await markSessionStarted();
-          setUser(stored);
+        if (cancelled) return;
+
+        const storeDown = access.state === 'unavailable' || refresh.state === 'unavailable';
+        if (storeDown) {
+          if (attempt < 3) {
+            await wait(200 * (attempt + 1));
+            continue;
+          }
+          if (keepStored(stored)) return;
+          if (!cancelled) setStatus('guest');
+          return;
+        }
+
+        if (access.state === 'empty' && refresh.state === 'empty') {
+          if (attempt < 2) {
+            await wait(200);
+            continue;
+          }
+          if (!cancelled) {
+            setUser(null);
+            setStatus('guest');
+          }
+          return;
+        }
+
+        if (access.state === 'empty' && refresh.state === 'value') {
+          const refreshed = await tryRefreshSession();
+          if (cancelled) return;
+          if (refreshed === 'rejected') {
+            await clearSession();
+            setUser(null);
+            setStatus('guest');
+            return;
+          }
+          if (refreshed !== 'ok') {
+            if (keepStored(stored)) return;
+            setStatus('guest');
+            return;
+          }
+        }
+
+        try {
+          const live = await fetchCurrentUser();
+          if (cancelled) return;
+          await saveUser(live);
+          setUser(live);
           setStatus('authed');
           void flushLocalWork();
           return;
+        } catch (err) {
+          if (cancelled) return;
+          const message = err instanceof Error ? err.message : '';
+          const rejected = /session expired|sign in again/i.test(message);
+          if (!rejected) {
+            if (keepStored(stored)) return;
+            setStatus('guest');
+            return;
+          }
+          const refreshed = await tryRefreshSession();
+          if (cancelled) return;
+          if (refreshed === 'ok') {
+            const live = await fetchCurrentUser().catch(() => stored);
+            if (live) {
+              await saveUser(live);
+              setUser(live);
+              setStatus('authed');
+              void flushLocalWork();
+              return;
+            }
+          }
+          if (refreshed !== 'rejected') {
+            if (keepStored(stored)) return;
+            setStatus('guest');
+            return;
+          }
+          await clearSession();
+          setUser(null);
+          setStatus('guest');
+          return;
         }
-        await flushLocalWork();
-        await clearSession();
-        await dropLocalInspectorData(stored?.email);
-        setUser(null);
-        setStatus('guest');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [checkSessionExpiry]);
+  }, []);
 
   useEffect(() => {
-    if (status !== 'authed') return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void checkSessionExpiry();
-        void flushLocalWork();
+    if (status === 'loading') return;
+    let cancelled = false;
+
+    const recoverGuest = async () => {
+      if (cancelled || loggingOutRef.current) return;
+      const access = await readAccessToken();
+      const refresh = await readRefreshToken();
+      if (cancelled || loggingOutRef.current) return;
+      if (access.state !== 'value' && refresh.state !== 'value') return;
+      if (refresh.state === 'value' && access.state !== 'value') {
+        const refreshed = await tryRefreshSession();
+        if (cancelled || refreshed === 'rejected') return;
       }
-    });
-    const timer = setInterval(() => {
-      void checkSessionExpiry();
-    }, SESSION_CHECK_MS);
-    return () => {
-      sub.remove();
-      clearInterval(timer);
+      const stored = await loadStoredUser();
+      const live = await fetchCurrentUser().catch(() => stored);
+      if (cancelled || !live) return;
+      await saveUser(live);
+      setUser(live);
+      setStatus('authed');
+      void flushLocalWork();
     };
-  }, [status, checkSessionExpiry]);
+
+    if (status === 'authed') {
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void flushLocalWork();
+      });
+      return () => {
+        cancelled = true;
+        sub.remove();
+      };
+    }
+
+    const timer = setTimeout(() => {
+      void recoverGuest();
+    }, 350);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void recoverGuest();
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [status]);
 
   const login = useCallback(async (email: string, password: string) => {
     const next = await loginWithPassword(email, password);
